@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: Apache-2.0
 import logging
 from dataclasses import dataclass
-from os import cpu_count
 from pathlib import Path
 from typing import Any, Collection, Optional, Union
 
@@ -148,7 +147,7 @@ class FuseSocBuilder:
         Recognize VHDL, Verilog, and XDC files.
         """
         for dir in sources_dir:
-            for f in dir.glob("**/*"):
+            for f in sorted(dir.glob("**/*")):
                 suf = f.suffix.lower()
                 if suf in [".vhd", ".vhdl"]:
                     f_type = "vhdlSource"
@@ -191,7 +190,6 @@ class FuseSocBuilder:
         """
         if sources_dir:
             self.add_sources_dir(sources_dir, core_path)
-        jobs = cpu_count() or 4
 
         # Generate the default rtl set
         self.add_fileset("rtl", self.sources, self.dependencies)
@@ -206,18 +204,7 @@ class FuseSocBuilder:
                         tools={"vivado": {"part": self.part} if self.part is not None else {}},
                     ),
                     filesets=["rtl"],
-                    hooks=[FuseSocHook("pre_build", ["set_jobs"])],
                 )
-            )
-
-            self.add_script(
-                "set_jobs",
-                [
-                    "sed",
-                    "-i",
-                    f'"s/launch_runs synth_1/launch_runs synth_1 -jobs {jobs}/g"',
-                    f"{top_name}_0_synth.tcl",
-                ],
             )
 
         text = schema.Core(

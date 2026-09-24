@@ -1,7 +1,6 @@
 # Copyright (c) 2026 Antmicro <www.antmicro.com>
 # SPDX-License-Identifier: Apache-2.0
 
-from os import cpu_count
 from pathlib import Path
 
 import yaml
@@ -51,25 +50,12 @@ class TestFuseSoc:
                 "default": {
                     "filesets": ["rtl"],
                     "toplevel": "top",
-                    "hooks": {
-                        "pre_build": ["set_jobs"],
-                    },
                     "default_tool": "vivado",
                     "tools": {
                         "vivado": {
                             "part": "vivado_part",
                         },
                     },
-                },
-            },
-            "scripts": {
-                "set_jobs": {
-                    "cmd": [
-                        "sed",
-                        "-i",
-                        f'"s/launch_runs synth_1/launch_runs synth_1 -jobs {cpu_count()}/g"',
-                        "top_0_synth.tcl",
-                    ]
                 },
             },
         }
