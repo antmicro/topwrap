@@ -67,6 +67,10 @@ class KpmNodeNotFound(KpmDataflowBackendException):
 _REFTYPE = dict[tuple[Optional[ModuleInstance], int], KpmInterface]
 
 
+# Keys whose values pipeline-manager fills with random UUIDs.
+_ID_KEYS = {"id", "from", "to"}
+
+
 def _graph_sort_key(graph: JsonType) -> str:
     name = graph.get("name")
     if isinstance(name, str) and name:
@@ -127,9 +131,28 @@ class KpmDataflowBackend:
         namespace = uuid.uuid5(uuid.NAMESPACE_URL, "topwrap-kpm-subgraph")
         return str(uuid.uuid5(namespace, module_key))
 
+    def _stable_ids(self, graph: JsonType) -> JsonType:
+        """Replace random IDs in ``graph`` with ones derived from its ID"""
+
+        graph_ids = {g.id for g in chain(self.flow.graphs, self._subgraphs.values())}
+        namespace = uuid.UUID(graph["id"])
+        ids: dict[str, str] = {}
+
+        def walk(obj: Any, key: Optional[str] = None) -> Any:
+            if isinstance(obj, dict):
+                return {k: walk(v, k) for k, v in obj.items()}
+            if isinstance(obj, list):
+                return [walk(v, key) for v in obj]
+            if key in _ID_KEYS and obj not in graph_ids:
+                return ids.setdefault(obj, str(uuid.uuid5(namespace, str(len(ids)))))
+            return obj
+
+        return walk(graph)
+
     def build(self) -> JsonType:
         self.flow.disable_layers(self._disabled_layers)
         dataflow = cast(JsonType, self.flow.to_json(False))
+        dataflow["graphs"] = [self._stable_ids(g) for g in dataflow.get("graphs", [])]
         for graph in dataflow.get("graphs", []):
             for node in graph.get("nodes", []):
                 if node.get("graphState") is None:
@@ -142,7 +165,7 @@ class KpmDataflowBackend:
         for graph in self._subgraphs.values():
             graph_json = graph.to_json(as_str=False)
             if isinstance(graph_json, dict):
-                templates.append(cast(JsonType, graph_json))
+                templates.append(self._stable_ids(cast(JsonType, graph_json)))
         return sorted(templates, key=_graph_sort_key)
 
     def apply_subgraphs_to_spec(self, spec: JsonType) -> JsonType:
@@ -176,8 +199,11 @@ class KpmDataflowBackend:
         self._subgraphs.clear()
         self._subgraph_ids.clear()
         self._subgraph_counts.clear()
-        graph = self.flow.create_graph()
 
+        graph = self.flow.create_graph()
+        graph._id = str(
+            uuid.uuid5(uuid.NAMESPACE_URL, f"topwrap-kpm:{design.parent.id.combined()}")
+        )
         return self._represent_design(design, graph, depth=depth)
 
     def _represent_design(
@@ -536,9 +562,11 @@ class KpmDataflowBackend:
             i1, i2 = i2, i1
         elif i1.direction == Direction.INPUT:
             i1, i2 = i2, i1
-        elif i1.direction == i2.direction == Direction.INOUT and i1.id > i2.id:
-            # Fixed order, so a reversed duplicate raises ConnectionExistsError.
-            i1, i2 = i2, i1
+        elif i1.direction == i2.direction == Direction.INOUT:
+            # Use creation order to deduplicate reversed connections deterministically.
+            interfaces = [i.id for node in graph._nodes.values() for i in node.interfaces]
+            if interfaces.index(i1.id) > interfaces.index(i2.id):
+                i1, i2 = i2, i1
 
         try:
             graph.create_connection(i1, i2)

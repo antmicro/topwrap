@@ -2,7 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import logging
+import uuid
 from copy import deepcopy
+from itertools import count
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -188,6 +190,28 @@ class TestKpmDataflowBackend:
 
 
 class TestCombined:
+    def test_output_independent_of_uuid_order(self, monkeypatch: pytest.MonkeyPatch):
+        top = Module(id=Identifier("wrapper"), design=Design())
+        top.design.add_component(ModuleInstance(name="inner", module=intf_top))
+
+        outputs = []
+        for descending in (False, True):
+            sequence = count(2**128 - 2, -1) if descending else count(1)
+            uuids = (uuid.UUID(int=value) for value in sequence)
+            monkeypatch.setattr(uuid, "uuid4", uuids.__next__)
+            backend = KpmBackend(-1)
+            outputs.append(list(backend.serialize(backend.represent(top))))
+
+        assert outputs[0] == outputs[1]
+
+    def test_stable_ids(self):
+        def node_ids(mod: Module) -> list[str]:
+            flow = KpmBackend(-1).represent(mod).dataflow
+            return [node["id"] for graph in flow["graphs"] for node in graph["nodes"]]
+
+        assert node_ids(hier_top) == node_ids(hier_top)
+        assert not set(node_ids(hier_top)) & set(node_ids(simp_top))
+
     @pytest.mark.parametrize("depth", [0, -1])
     def test_combined(self, depth: int):
         backend = KpmBackend(depth)
