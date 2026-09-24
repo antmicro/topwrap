@@ -118,7 +118,7 @@ top = Module(
                     addr_width=ElaboratableValue(32),
                     data_width=ElaboratableValue(8),
                     granularity=8,
-                    features={WishboneRRFeature.ERR, WishboneRRFeature.STALL},
+                    features=[WishboneRRFeature.ERR, WishboneRRFeature.STALL],
                 ),
                 managers={
                     ReferencedInterface(

@@ -671,7 +671,7 @@ class TestDesignDescriptionBackend:
                         data_width=ElaboratableValue(32),
                         addr_width=ElaboratableValue(32),
                         granularity=8,
-                        features=set(),
+                        features=[],
                     ),
                     managers={
                         ReferencedInterface(

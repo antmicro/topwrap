@@ -387,7 +387,7 @@
             {
               "id": "cba6a4b0-9d49-4b0b-8ae5-07047ab96b03",
               "name": "Interconnect configuration",
-              "value": "addr_width: '32', data_width: '8', features: [STALL, ERR], granularity: 8"
+              "value": "addr_width: '32', data_width: '8', features: [ERR, STALL], granularity: 8"
             },
             {
               "id": "8653e686-58eb-4b74-910e-b853676f42f2",

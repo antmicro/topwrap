@@ -106,7 +106,7 @@ design = Design(
                 addr_width=ElaboratableValue(30),
                 data_width=ElaboratableValue(32),
                 granularity=8,
-                features={WishboneRRFeature.CTI, WishboneRRFeature.BTE},
+                features=[WishboneRRFeature.CTI, WishboneRRFeature.BTE],
             ),
             managers={
                 ReferencedInterface(

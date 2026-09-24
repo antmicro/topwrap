@@ -21,6 +21,7 @@ from topwrap.frontend.yaml.design import DesignDescriptionFrontend, DesignPositi
 from topwrap.frontend.yaml.frontend import YamlFrontend
 from topwrap.frontend.yaml.interface import InterfaceDefinitionDescriptionFrontend
 from topwrap.frontend.yaml.ip_core import IPCoreDescriptionFrontend
+from topwrap.interconnects.wishbone_rr import WishboneRRParams
 from topwrap.model.connections import PortDirection, ReferencedPort
 from topwrap.model.design import Design
 from topwrap.model.hdl_types import Bit, Bits, BitStruct, Dimensions, LogicArray
@@ -400,6 +401,11 @@ class TestDesignDescriptionFrontend:
 
         with pytest.raises(marshmallow.ValidationError, match="duplicate keys"):
             DesignDescriptionFrontend().parse_str(des)
+
+    def test_duplicate_wishbone_features(self):
+        params = {"data_width": 32, "addr_width": 32, "granularity": 8, "features": ["ERR", "ERR"]}
+        with pytest.raises(marshmallow.ValidationError, match="Duplicate Wishbone features"):
+            WishboneRRParams.Schema().load(params)
 
     def test_multiple_inout_same_name(self):
         des = """

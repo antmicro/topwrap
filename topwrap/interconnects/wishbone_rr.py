@@ -5,7 +5,9 @@ from enum import Enum
 from typing import Literal
 
 import marshmallow_dataclass
+from marshmallow import ValidationError
 
+from topwrap.common_serdes import ext_field
 from topwrap.model.interconnect import (
     Interconnect,
     InterconnectManagerParams,
@@ -24,6 +26,11 @@ class WishboneRRFeature(Enum):
     BTE = "bte"
 
 
+def _no_duplicates(features: list[WishboneRRFeature]) -> None:
+    if len(features) != len(set(features)):
+        raise ValidationError("Duplicate Wishbone features")
+
+
 @marshmallow_dataclass.dataclass
 class WishboneRRParams(InterconnectParams):
     #: Bit width of the address line (addresses access data_width-sized chunks)
@@ -35,8 +42,8 @@ class WishboneRRParams(InterconnectParams):
     #: Access granularity - the smallest unit of data transfer that the interconnect can transfer
     granularity: Literal[8, 16, 32, 64]
 
-    #: set of optional wishbone signals that the interconnect should implement
-    features: set[WishboneRRFeature]
+    #: optional wishbone signals that the interconnect should implement
+    features: list[WishboneRRFeature] = ext_field(validate=_no_duplicates)
 
 
 @marshmallow_dataclass.dataclass

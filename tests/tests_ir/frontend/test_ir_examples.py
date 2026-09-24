@@ -172,7 +172,7 @@ class TestIrExamples:
         assert intr.params.addr_width.value == "32"
         assert intr.params.data_width.value == "8"
         assert intr.params.granularity == 8
-        assert intr.params.features == {WishboneRRFeature.ERR, WishboneRRFeature.STALL}
+        assert intr.params.features == [WishboneRRFeature.ERR, WishboneRRFeature.STALL]
 
         assert len(intr.managers) == 2
         assert len(intr.subordinates) == 2
