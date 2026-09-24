@@ -5,13 +5,11 @@ from pathlib import Path
 from typing import (
     Any,
     ClassVar,
-    Collection,
     Dict,
     List,
     Literal,
     Mapping,
     Optional,
-    Set,
     Tuple,
     Type,
     Union,
@@ -148,34 +146,10 @@ class IPCorePort:
 
 @marshmallow_dataclass.dataclass(frozen=True)
 class IPCorePorts(MarshmallowDataclassExtensions):
-    input: Set[Signal] = ext_field(set, data_key="in", inline_depth=1)
-    output: Set[Signal] = ext_field(set, data_key="out", inline_depth=1)
-    inout: Set[Signal] = ext_field(set, inline_depth=1)
-
-    @cached_property
-    def flat(self):
-        ports: Set[IPCorePort] = set()
-        for dir, sigs in (
-            (LegacyPortDirection.IN, self.input),
-            (LegacyPortDirection.OUT, self.output),
-            (LegacyPortDirection.INOUT, self.inout),
-        ):
-            for sig in sigs:
-                ports.add(IPCorePort.from_sig_and_dir(sig, dir))
-        return ports
-
-    @staticmethod
-    def from_port_def_list(ports: Collection[LegacyPortDefinition]) -> "IPCorePorts":
-        (inp, out, ino) = (set(), set(), set())
-        for port in ports:
-            (
-                inp
-                if port.direction == LegacyPortDirection.IN
-                else out
-                if port.direction == LegacyPortDirection.OUT
-                else ino
-            ).add(IPCorePort.from_port_def(port).raw)
-        return IPCorePorts(input=inp, output=out, inout=ino)
+    # Lists keep declaration order
+    input: List[Signal] = ext_field(list, data_key="in", inline_depth=1)
+    output: List[Signal] = ext_field(list, data_key="out", inline_depth=1)
+    inout: List[Signal] = ext_field(list, inline_depth=1)
 
 
 @marshmallow_dataclass.dataclass(frozen=True)
@@ -332,7 +306,7 @@ class IPCoreDescription(MarshmallowDataclassExtensions):
     resets: Dict[str, IPCoreReset] = ext_field(dict)
     types: Dict[str, IPCoreType] = ext_field(dict)
     extensions: Dict[str, Any] = ext_field(dict)
-    existing_iface_definitions: Set[Identifier] = ext_field(set)
+    existing_iface_definitions: List[Identifier] = ext_field(list)
 
     Schema: ClassVar[Type[marshmallow.Schema]]
 

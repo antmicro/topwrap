@@ -474,6 +474,20 @@ class TestIpCoreDescriptionBackend:
             },
         }
 
+    def test_anonymous_struct_port(self):
+        ty = BitStruct(fields=[StructField(name="some_field", type=Bit())])
+        top = Module(
+            id=Identifier(name="top"),
+            ports=[Port(name="foo", direction=PortDirection.IN, type=ty)],
+        )
+
+        backend = IpCoreDescriptionBackend()
+        [out] = backend.serialize(backend.represent(top))
+        tree = yaml.safe_load(out.content)
+
+        assert tree["signals"]["in"] == [{"name": "foo", "type": "tw_anon_type_foo"}]
+        assert list(tree["types"]) == ["tw_anon_type_foo"]
+
     def test_intf_signal_path(self):
         wishbone = get_intf_def_by_id_or_error(Identifier("wishbone"))
 

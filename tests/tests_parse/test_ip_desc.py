@@ -282,15 +282,15 @@ interfaces:
         assert ip == IPCoreDescription(
             id=Identifier(name="correct_core"),
             signals=IPCorePorts(
-                input={
+                input=[
                     "clk",
-                    ("btns", 32, 0, 15, 10),
-                    ("leds", 10, 0),
                     "rst",
+                    ("leds", 10, 0),
+                    ("btns", 32, 0, 15, 10),
                     ("useless", 22, 10),
-                },
-                output=set(),
-                inout=set(),
+                ],
+                output=[],
+                inout=[],
             ),
             parameters={
                 "p1": 3,

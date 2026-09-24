@@ -81,14 +81,14 @@ class Core(Resource):
             self.top_or_source_yaml = IPCoreDescriptionFrontend().parse(
                 self.top_or_source_yaml, ip_core_desc
             )
-            self.existing_ifaces_ids = ip_core_desc.existing_iface_definitions
+            self.existing_ifaces_ids = set(ip_core_desc.existing_iface_definitions)
 
         return self.top_or_source_yaml
 
     @property
     def existing_ifaces(self) -> Iterator[InterfaceDefinition]:
         for repo in get_config().loaded_repos.values():
-            for id in self.existing_ifaces_ids:
+            for id in sorted(self.existing_ifaces_ids, key=lambda id: id.combined()):
                 try:
                     yield repo.get_resource(InterfaceDefinitionResource, id.combined()).definition
                 except ResourceNotFoundException:

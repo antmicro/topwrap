@@ -111,9 +111,12 @@ class IpCoreDescriptionBackend(Backend[IpCoreDescriptionOutput]):
         :param module: Top module to represent.
         """
 
+        non_intf_ports = {port._id for port in module.non_intf_ports()}
         needed_ports = [
-            port for port in module.ports if not self._is_trivial_type(port.type)
-        ] + list(module.non_intf_ports())
+            port
+            for port in module.ports
+            if not self._is_trivial_type(port.type) or port._id in non_intf_ports
+        ]
 
         ports = self._represent_ports(needed_ports)
         intfs = {intf.name: self._represent_intf(intf) for intf in module.interfaces}
@@ -132,7 +135,9 @@ class IpCoreDescriptionBackend(Backend[IpCoreDescriptionOutput]):
             resets=resets,
             types=types,
             extensions=extensions,
-            existing_iface_definitions=self.existing_interfaces,
+            existing_iface_definitions=sorted(
+                self.existing_interfaces, key=lambda id: id.combined()
+            ),
         )
 
         return IpCoreDescriptionOutput(base_name=module.id.combined(), description=desc)
@@ -150,7 +155,7 @@ class IpCoreDescriptionBackend(Backend[IpCoreDescriptionOutput]):
             if slice:
                 raise ValueError("Trying to slice a bit struct")
 
-            type_name = type.name if type.name is not None else f"tw_anon_type_{type._id._id}"
+            type_name = self._type_name(name, type)
             return IPCoreComplexSignal(
                 name=name,
                 type=type_name,
@@ -177,16 +182,16 @@ class IpCoreDescriptionBackend(Backend[IpCoreDescriptionOutput]):
         )
 
     def _represent_ports(self, ports: Iterable[Port]) -> IPCorePorts:
-        input, output, inout = set[Signal](), set[Signal](), set[Signal]()
+        input, output, inout = list[Signal](), list[Signal](), list[Signal]()
         for port in ports:
             represented_sig = self._represent_signal(port.name, port.type, None, port.default_value)
             if port.direction == PortDirection.IN:
-                input.add(represented_sig)
+                input.append(represented_sig)
             elif port.direction == PortDirection.OUT:
-                output.add(represented_sig)
+                output.append(represented_sig)
             else:
                 assert port.direction == PortDirection.INOUT
-                inout.add(represented_sig)
+                inout.append(represented_sig)
 
         return IPCorePorts(input, output, inout)
 
@@ -278,6 +283,10 @@ class IpCoreDescriptionBackend(Backend[IpCoreDescriptionOutput]):
         else:
             raise ValueError(f"Unexpected type {type} {type.name}")
 
+    @staticmethod
+    def _type_name(port_name: str, type: Logic) -> str:
+        return type.name if type.name is not None else f"tw_anon_type_{port_name}"
+
     def _is_trivial_type(self, type: Logic) -> bool:
         if isinstance(type, Bit):
             return True
@@ -294,12 +303,7 @@ class IpCoreDescriptionBackend(Backend[IpCoreDescriptionOutput]):
             if self._is_trivial_type(port.type):
                 continue
 
-            type_name = (
-                port.type.name
-                if port.type.name is not None
-                else f"tw_anon_type_{port.type._id._id}"
-            )
-            out[type_name] = self._represent_type(port.type)
+            out[self._type_name(port.name, port.type)] = self._represent_type(port.type)
 
         return out
 
