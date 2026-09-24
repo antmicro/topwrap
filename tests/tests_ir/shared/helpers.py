@@ -321,7 +321,7 @@ def normalize_sv(text: str) -> str:
     return "\n".join(flat).strip() + "\n"
 
 
-def get_caliptra_sources() -> tuple[list[Path], set[Path]]:
+def get_caliptra_sources() -> tuple[list[Path], list[Path]]:
     """Collect Caliptra source files and include directories from all `.vf` manifests."""
     here = Path(__file__).resolve().parent
     caliptra_path = (here / "../../../examples/caliptra/Caliptra").resolve()

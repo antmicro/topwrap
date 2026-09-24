@@ -124,7 +124,7 @@ def parse_repo(
 
     for src in srcs[:]:
         if src.is_dir():
-            srcs.extend(src.glob("**/*"))
+            srcs.extend(sorted(src.glob("**/*")))
 
     file_srcs: List[File] = [LocalFile(s) for s in srcs if not s.is_dir()]
 

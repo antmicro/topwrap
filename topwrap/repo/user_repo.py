@@ -124,7 +124,7 @@ class CoreHandler(ResourceHandler[Core]):
         cores_dir = repo_path / self._cores_rel_dir
         if not cores_dir.exists():
             return
-        for core_dir in cores_dir.iterdir():
+        for core_dir in sorted(cores_dir.iterdir()):
             if not core_dir.is_dir():
                 continue
             try:

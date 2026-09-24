@@ -176,12 +176,17 @@ def collect_filelist_sources(
     *,
     sourcefiles: Iterable[Path] | None = None,
     base_sources: Iterable[Path] = (),
-) -> tuple[list[Path], set[Path]]:
+) -> tuple[list[Path], list[Path]]:
     """Collect Caliptra SV source files and include directories from `.vf` manifests."""
-    sv_sources = set(base_sources)
-    include_dirs: set[Path] = set()
+    # Ordered dedupe: SV compile order follows the manifests
+    sv_sources = dict.fromkeys(base_sources)
+    include_dirs = dict[Path, None]()
 
-    vf_files = set(sourcefiles) if sourcefiles is not None else set(filelist_path.rglob("*.vf"))
+    vf_files = (
+        dict.fromkeys(sourcefiles)
+        if sourcefiles is not None
+        else sorted(filelist_path.rglob("*.vf"))
+    )
     for vf_path in vf_files:
         with open(vf_path) as vf:
             for line in vf:
@@ -191,14 +196,14 @@ def collect_filelist_sources(
                         entry.split("+incdir+", 1)[1], filelist_path
                     )
                     if include_dir.exists():
-                        include_dirs.add(include_dir)
+                        include_dirs[include_dir] = None
                     continue
 
                 sv_path = _resolve_caliptra_var_path(entry, filelist_path)
                 if sv_path.exists():
-                    sv_sources.add(sv_path)
+                    sv_sources[sv_path] = None
 
-    return list(sv_sources), include_dirs
+    return list(sv_sources), list(include_dirs)
 
 
 def iter_known_interfaces() -> Iterable["InterfaceDefinition"]:
