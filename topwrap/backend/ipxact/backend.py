@@ -110,8 +110,12 @@ class IPXACTBackend(Backend[IPXACTOutput]):
                 return False
             return True
 
+        def stable_uuid(*parts: str) -> str:
+            name = ":".join((module.id.combined(), *parts))
+            return f"uuid_{str(uuid.uuid5(uuid.NAMESPACE_URL, name)).replace('-', '_')}"
+
         for parameter in module.parameters:
-            xact_uuid = f"uuid_{str(uuid.uuid4()).replace('-', '_')}"
+            xact_uuid = stable_uuid("parameter", parameter.name)
             xact_param = ipxact.parameterType(parameterId=xact_uuid, name=parameter.name)
             if parameter.default_value is None:
                 # FIXME: Kactus2 don't accept 0 or None when param is used to calculate width of
@@ -131,7 +135,7 @@ class IPXACTBackend(Backend[IPXACTOutput]):
                     name=parameter.name,
                     displayName=parameter.name,
                     value=ipxact.stringExpression(xact_uuid),
-                    parameterId=f"uuid_{str(uuid.uuid4()).replace('-', '_')}",
+                    parameterId=stable_uuid("moduleParameter", parameter.name),
                 )
             )
 
