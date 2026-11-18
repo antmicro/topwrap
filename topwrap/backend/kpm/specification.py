@@ -91,8 +91,8 @@ class KpmSpecificationBackend:
         """
 
         # Adding a duplicate module can happen when a module is both added explicitly, and is
-        # brought in via recursive=True. E.g. when using `topwrap specification` like so:
-        # `topwrap specification -d some/design.yaml some/ip/core.yaml`
+        # brought in via recursive=True, e.g. when the design references an IP core that is
+        # also loaded from a library.
         key = mod.id.combined()
         if key in self._modules:
             return

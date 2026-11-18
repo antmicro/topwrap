@@ -21,7 +21,6 @@ $(BUILD_DIR)/existing_iface_example.sv: design.yaml $(REPO_NAME) | build
 	topwrap build -b build --design $<
 
 $(JSONS): design.yaml $(REPO_NAME)
-	topwrap --repo ${REPO_NAME} specification -d $<
-	topwrap --repo ${REPO_NAME} dataflow -d $<
+	topwrap --repo ${REPO_NAME} generate --specification --diagram -t . $<
 
 .PHONY: generate repo

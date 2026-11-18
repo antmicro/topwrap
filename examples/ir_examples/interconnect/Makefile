@@ -6,8 +6,7 @@ JSONS = kpm_spec.json kpm_dataflow.json
 all: $(JSONS)
 
 $(JSONS):
-	topwrap specification -d design.yaml
-	topwrap dataflow -d design.yaml
+	topwrap generate --specification --diagram -t . design.yaml
 
 clean:
 	rm -f $(JSONS)

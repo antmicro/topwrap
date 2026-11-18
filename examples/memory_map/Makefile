@@ -21,8 +21,7 @@ build/simple_soc.sv: project.yaml $(REPO_NAME) | build
 	topwrap --repo ${REPO_NAME} build -b build --design $< --fuse
 
 $(JSONS): $(REPO_NAME)
-	topwrap --repo ${REPO_NAME} specification -d project.yaml
-	topwrap --repo ${REPO_NAME} dataflow -d project.yaml
+	topwrap --repo ${REPO_NAME} generate --specification --diagram -t . project.yaml
 
 generate: build/simple_soc.sv
 

@@ -17,8 +17,7 @@ $(REPO): $(SOURCES)
 	touch $(REPO)
 
 $(JSONS): $(REPO)
-	topwrap specification -d design.yaml
-	topwrap dataflow -d design.yaml
+	topwrap generate --specification --diagram -t . design.yaml
 
 generate: $(REPO)
 	topwrap build -d design.yaml

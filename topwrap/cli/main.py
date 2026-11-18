@@ -199,18 +199,20 @@ def generate_main(
             pipeline = BuildPipeline.yaml_ipxact_pipeline()
             pipeline.transformations += additional_trans
             pipeline.run_files([], design, outdir, skip_validation)
+        # KPM outputs are written straight into target_dir, so don't create gensrc_dir for them
+        kpm_outdir = OutputDir(target_dir, target_dir)
         if diagram:
             pipeline = BuildPipeline.yaml_kpm_flow_pipeline(
                 target_dir / "kpm_dataflow.json", hidden_layers=hidden_layers
             )
             pipeline.transformations += additional_trans
-            pipeline.run_files([], design, outdir)
+            pipeline.run_files([], design, kpm_outdir)
         if specification:
             pipeline = BuildPipeline.yaml_kpm_spec_pipeline(
                 target_dir / "kpm_spec.json", hidden_layers=hidden_layers
             )
             pipeline.transformations += additional_trans
-            pipeline.run_files([], design, outdir)
+            pipeline.run_files([], design, kpm_outdir)
     except BuildException as e:
         logger.error(f"{e}")
         sys.exit(1)
@@ -661,49 +663,3 @@ def topwrap_gui(
         sys.exit(1)
     finally:
         KPM.cleanup()
-
-
-@cli.command(name="specification", show=False)
-def generate_kpm_spec(
-    files: Annotated[
-        Tuple[ExistingFile, ...], Parameter(alias="-f", negative="--empty-files")
-    ] = (),
-    *,
-    design: Annotated[Optional[ExistingFile], Parameter(alias="-d")] = None,
-    output: Annotated[Optional[Path], Parameter(alias="-o")] = None,
-    hidden_layers: Tuple[str, ...] = (),
-):
-    """Generate KPM specification from IP core YAMLs"""
-
-    if output is None:
-        output = Path("kpm_spec.json")
-
-    try:
-        pipeline = BuildPipeline.yaml_kpm_spec_pipeline(output, hidden_layers=hidden_layers)
-        pipeline.run_files(list(files), design, OutputDir(Path(), Path()))
-    except BuildException as e:
-        logger.error(f"{e}")
-        sys.exit(1)
-
-
-@cli.command(name="dataflow", show=False)
-def generate_kpm_design(
-    files: Annotated[
-        Tuple[ExistingFile, ...], Parameter(alias="-f", negative="--empty-files")
-    ] = (),
-    *,
-    design: Annotated[ExistingFile, Parameter(alias="-d")],
-    output: Annotated[Optional[Path], Parameter(alias="-o")] = None,
-    hidden_layers: Tuple[str, ...] = (),
-):
-    """Generate KPM dataflow from IP core YAMLs and a design YAML"""
-
-    if output is None:
-        output = Path("kpm_dataflow.json")
-
-    try:
-        pipeline = BuildPipeline.yaml_kpm_flow_pipeline(output, hidden_layers=hidden_layers)
-        pipeline.run_files(list(files), design, OutputDir(Path(), Path()))
-    except BuildException as e:
-        logger.error(f"{e}")
-        sys.exit(1)

@@ -33,8 +33,7 @@ build/simple_soc.bit: simple_soc.tcl build/bios.init $(IPCORE_SOURCES) build/sim
 	vivado -mode batch -source $<
 
 $(JSONS): $(REPO_NAME)
-	topwrap --repo ${REPO_NAME} specification -d project.yaml
-	topwrap --repo ${REPO_NAME} dataflow -d project.yaml
+	topwrap --repo ${REPO_NAME} generate --specification --diagram -t . project.yaml
 
 generate: build/simple_soc.sv
 

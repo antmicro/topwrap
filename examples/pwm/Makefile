@@ -36,7 +36,6 @@ deps:
 ci: deps generate
 
 $(JSONS):
-	topwrap specification -d project.yaml
-	topwrap dataflow -d project.yaml
+	topwrap generate --specification --diagram -t . project.yaml
 
 .PHONY: clean copy_sources fusesoc_init generate zvb deps ci all

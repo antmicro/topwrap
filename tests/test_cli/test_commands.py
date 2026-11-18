@@ -9,7 +9,6 @@ import subprocess
 import threading
 from itertools import chain
 from pathlib import Path
-from typing import List
 
 import pytest
 import yaml
@@ -41,13 +40,6 @@ class TestCli:
     test_data_path = "tests/data/"
 
     @pytest.fixture
-    def build_yaml_files(self):
-        return [
-            Path(f"{self.test_data_path}data_build/DMATop.yaml"),
-            Path(f"{self.test_data_path}data_build/axi_dispctrl_v1_0.yaml"),
-        ]
-
-    @pytest.fixture
     def build_design_yaml(self):
         return Path(self.test_data_path + "data_build/design.yaml")
 
@@ -56,7 +48,7 @@ class TestCli:
         return Path("examples/getting_started_demo/project.yaml")
 
     def test_top_level_command(self, tmpdir: Path):
-        # Using `topwrap specification` because it's a dummy command option-wise
+        # Using `topwrap library list` because it's a dummy command option-wise
         repo = Path(tmpdir) / "this_could_be_a_repo" / "cores"
         repo.mkdir(parents=True)
         run_cli(
@@ -64,9 +56,8 @@ class TestCli:
             "DEBUG",
             "--repo",
             str(repo.parent),
-            "specification",
-            "-o",
-            str(tmpdir / "out"),
+            "library",
+            "list",
         )
         assert logging.getLevelName(logging.getLogger().level) == "DEBUG"
         assert "this_could_be_a_repo" in get_config().repositories
@@ -115,8 +106,6 @@ class TestCli:
         ("command", "pipeline_factory"),
         [
             (("build", "-d", "tests/test_cli/sample_design.yaml"), "yaml_sv_pipeline"),
-            (("specification",), "yaml_kpm_spec_pipeline"),
-            (("dataflow", "-d", "tests/test_cli/sample_design.yaml"), "yaml_kpm_flow_pipeline"),
         ],
     )
     def test_pipeline_commands_return_error_status(
@@ -250,23 +239,6 @@ class TestCli:
 
         assert exc_info.value.code == 1
 
-    def test_generate_kpm_spec(self, build_yaml_files: List[Path], tmp_path: Path):
-        converted = tuple(map(lambda p: str(p), build_yaml_files))
-        spec_path = Path(tmp_path / "gen_kpm_spec.json")
-        assert not spec_path.exists(), "Specification to generate already exists"
-        run_cli("specification", *converted, "-o", str(spec_path))
-        assert spec_path.exists()
-
-    def test_generate_kpm_design(self, build_yaml_files: List[Path], tmp_path: Path):
-        converted = tuple(map(lambda p: str(p), build_yaml_files))
-        design_path = Path(tmp_path / "gen_kpm_design.json")
-        design_build = Path(f"{self.test_data_path}data_build/design.yaml")
-
-        assert not design_path.exists(), "Design to generate already exists"
-
-        run_cli("dataflow", *converted, "-d", str(design_build), "-o", str(design_path))
-        assert design_path.exists()
-
     def test_generate_writes_kpm_output_into_target_dir(
         self, build_design_yaml: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ):
@@ -289,6 +261,7 @@ class TestCli:
         assert (target / "kpm_spec.json").exists()
         assert (target / "kpm_dataflow.json").exists()
         assert not list(cwd.glob("*.json")), "KPM output leaked into the working directory"
+        assert not (target / "src").exists(), "KPM-only generation created an empty src dir"
 
     def test_repo_parse_incdir(self, tmp_path: Path):
         repo_name = "repo"
@@ -475,9 +448,11 @@ class TestRepoCli:
                 run_cli(
                     "--repo",
                     str(repo_path),
-                    "specification",
-                    "-o",
-                    str(tmp_path / "spec.json"),
+                    "generate",
+                    "tests/data/data_build/design.yaml",
+                    "--specification",
+                    "-t",
+                    str(tmp_path),
                 )
 
             assert exc_info.value.code == 1

@@ -23,8 +23,7 @@ extract:
 	topwrap extract --design ${DESIGN} --build-dir ${BUILD_DIR}
 
 $(JSONS):
-	topwrap specification -d project.yaml
-	topwrap dataflow -d project.yaml
+	topwrap generate --specification --diagram -t . project.yaml
 
 # -------------------------------------
 # Utilities

@@ -8,8 +8,7 @@ REPO_NAME := my_repo
 all: $(JSONS)
 
 $(JSONS): package
-	topwrap specification -d project.yaml
-	topwrap dataflow -d project.yaml
+	topwrap generate --specification --diagram -t . project.yaml
 
 package: cores/simple_core_1.yaml cores/simple_core_2.yaml
 

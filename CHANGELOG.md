@@ -57,6 +57,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 
 - `topwrap ipxact_gen` has been removed. Use `topwrap generate --ipxact` instead
+- `topwrap specification` and `topwrap dataflow` have been removed. Use `topwrap generate --specification` and `topwrap generate --diagram` instead
 
 ## [0.7.0]
 

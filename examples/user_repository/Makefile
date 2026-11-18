@@ -11,8 +11,7 @@ generate_ipxact: project.yaml $(REPO_NAME)
 	topwrap generate --ipxact $<
 
 $(JSONS):
-	topwrap specification -d project.yaml
-	topwrap dataflow -d project.yaml
+	topwrap generate --specification --diagram -t . project.yaml
 
 clean:
 	rm -f $(JSONS)

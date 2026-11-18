@@ -46,8 +46,7 @@ $(BUILD_DIR)/axi_interconnect_example.sv: design.yaml $(FLIST_FILE_SOURCES) $(IP
 	topwrap build -b build --design $<
 
 $(JSONS): $(REPO_NAME)
-	topwrap specification -d design.yaml
-	topwrap dataflow -d design.yaml
+	topwrap generate --specification --diagram -t . design.yaml
 
 repo: $(REPO_NAME)
 
