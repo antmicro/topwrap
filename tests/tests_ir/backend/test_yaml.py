@@ -84,6 +84,7 @@ from topwrap.model.misc import (
     ExtensionData,
     FileReference,
     Identifier,
+    Implementation,
     Parameter,
 )
 from topwrap.model.module import Module
@@ -999,6 +1000,19 @@ class TestInterfaceDescriptionBackend:
             "WIDTH": ElaboratableValue(8)
         }
         assert restored.signals[0].type == parameterized_bus_definition.signals[0].type
+
+    @pytest.mark.parametrize("implementation", list(Implementation))
+    def test_implementation_roundtrip(
+        self, parameterized_bus_definition: InterfaceDefinition, implementation: Implementation
+    ):
+        definition = copy.deepcopy(parameterized_bus_definition)
+        definition.implementation = implementation
+
+        desc = InterfaceDefinitionDescriptionBackend().represent(definition)
+        assert ("implementation" in desc.to_dict()) == (implementation is Implementation.EXTERNAL)
+
+        restored = InterfaceDefinitionDescriptionFrontend().parse(desc)
+        assert restored.implementation is implementation
 
     def test_skip_redundant(self):
         intf = InterfaceDefinition(

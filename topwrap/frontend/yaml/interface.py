@@ -18,7 +18,7 @@ from topwrap.model.interface import (
     InterfaceSignal,
     InterfaceSignalConfiguration,
 )
-from topwrap.model.misc import ElaboratableValue, Identifier, Parameter
+from topwrap.model.misc import ElaboratableValue, Identifier, Implementation, Parameter
 
 
 class InterfaceDefinitionDescriptionFrontend:
@@ -36,9 +36,13 @@ class InterfaceDefinitionDescriptionFrontend:
         """
 
         if isinstance(desc.signals, InterfaceDefinitionSignalsDescription):
-            return self._parse_old(desc.id, desc.signals)
+            intf = self._parse_old(desc.id, desc.signals)
+            intf.implementation = desc.implementation or Implementation.GENERATED
+            return intf
 
-        intf = InterfaceDefinition(id=desc.id)
+        intf = InterfaceDefinition(
+            id=desc.id, implementation=desc.implementation or Implementation.GENERATED
+        )
         for name, sigdef in desc.signals.items():
 
             def _parse_mode(

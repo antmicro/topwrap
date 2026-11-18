@@ -95,7 +95,7 @@ class BuildPipeline:
 
         with self._library_scope():
             repo_interfaces = load_interfaces_from_repos()
-            repo_modules, existing_ifaces = load_modules_from_repos()
+            repo_modules = load_modules_from_repos()
 
             self._ctx = BuildContext(
                 repo_modules=[*repo_modules],
@@ -104,7 +104,6 @@ class BuildPipeline:
                 extra_sources=sources,
                 top_module=None,
                 loaded_modules=[],
-                existing_interfaces=existing_ifaces,
             )
             providers = {}
             for _, plugin_name, plugin in self.plugin_manager.plugins:

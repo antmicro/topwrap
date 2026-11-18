@@ -15,6 +15,7 @@ from topwrap.model.interface import (
     InterfaceMode,
     InterfaceSignalConfiguration,
 )
+from topwrap.model.misc import Implementation
 
 
 class InterfaceDefinitionDescriptionBackend:
@@ -76,4 +77,9 @@ class InterfaceDefinitionDescriptionBackend:
                 p.name: p.default_value.value if p.default_value is not None else None
                 for p in definition.parameters
             },
+            implementation=(
+                definition.implementation
+                if definition.implementation is Implementation.EXTERNAL
+                else None
+            ),
         )

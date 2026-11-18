@@ -266,7 +266,7 @@ class SystemVerilogOutputStage(OutputStage):
         if ctx.top_module is None:
             raise BuildException("SystemVerilog output requires a top module")
 
-        backend = SystemVerilogBackend(ctx.existing_interfaces)
+        backend = SystemVerilogBackend()
         repr = backend.represent(ctx.top_module)
         [out] = backend.serialize(repr, combine=True)
 
@@ -281,7 +281,7 @@ class IPXACTOutputStage(OutputStage):
         if ctx.top_module is None:
             raise BuildException("IP-XACT output requires a top module")
 
-        backend = IPXACTBackend(ctx.existing_interfaces)
+        backend = IPXACTBackend()
         repr = backend.represent(ctx.top_module)
         out = backend.serialize(repr)
 
@@ -462,9 +462,7 @@ class YamlDesignOutputStage(OutputStage):
         else:
             out_pos = None
 
-        des_backend = DesignDescriptionBackend(
-            ctx.existing_interfaces, positions_file=out_pos and Path(out_pos.filename)
-        )
+        des_backend = DesignDescriptionBackend(positions_file=out_pos and Path(out_pos.filename))
         repr_des = des_backend.represent(ctx.top_module)
         out_des = next(des_backend.serialize(repr_des))
 
@@ -503,7 +501,7 @@ class YamlIpOutputStage(OutputStage):
 
         assert ctx.top_module.design
 
-        ip_backend = IpCoreDescriptionBackend(ctx.existing_interfaces)
+        ip_backend = IpCoreDescriptionBackend()
         repr_ip = ip_backend.represent(ctx.top_module)
         out_ip = next(ip_backend.serialize(repr_ip))
 

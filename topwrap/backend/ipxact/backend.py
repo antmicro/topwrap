@@ -4,7 +4,7 @@ import queue
 import re
 import uuid
 from dataclasses import dataclass
-from typing import Dict, Iterator, List, Optional, Set, Tuple
+from typing import Dict, Iterator, List, Optional, Tuple
 
 import topwrap_ipxact_parser as ipxact
 from typing_extensions import override
@@ -16,7 +16,7 @@ from topwrap.model.connections import ConstantConnection, InterfaceConnection, P
 from topwrap.model.design import Design
 from topwrap.model.hdl_types import LogicArray, LogicBitSelect
 from topwrap.model.interface import Interface, InterfaceDefinition, InterfaceMode, InterfaceSignal
-from topwrap.model.misc import Identifier, ObjectId, Parameter
+from topwrap.model.misc import ObjectId, Parameter
 from topwrap.model.module import Module
 
 logger = logging.getLogger(__name__)
@@ -38,9 +38,6 @@ class IPXACTOutput:
 
 
 class IPXACTBackend(Backend[IPXACTOutput]):
-    def __init__(self, existing_interfaces: Optional[Set[Identifier]] = None) -> None:
-        super().__init__(existing_interfaces)
-
     def _replace_parameter_name_with_uuid(
         self, input: str, parameter_to_uuid: Dict[ObjectId[Parameter], str]
     ) -> str:

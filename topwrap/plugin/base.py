@@ -55,9 +55,6 @@ class BuildContext:
     #: All loaded modules.
     loaded_modules: list[Module]
 
-    #: List of identifiers of existing definitions in HDL code
-    existing_interfaces: set[Identifier]
-
     #: IP generators provided by plugins, keyed on the provider name.
     ip_generators: dict[str, IPGenerator] = field(default_factory=dict)
 

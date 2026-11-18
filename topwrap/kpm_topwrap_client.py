@@ -459,7 +459,7 @@ class RPCMethods:
 
         module = QuerableView(list(ctx.all_modules)).find_by_id_or_error(id)
 
-        backend = IpCoreDescriptionBackend(ctx.existing_interfaces)
+        backend = IpCoreDescriptionBackend()
 
         repr = backend.represent(module)
         out = next(backend.serialize(repr))

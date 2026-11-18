@@ -288,11 +288,6 @@ types:
   wb_resp_t:
     members:
       ...
-existing_iface_definitions:
-- library: libdefault
-  name: AXI4Lite
-  vendor: vendor
-  version: '0.1'
 
 extensions: ...
 ```
@@ -318,7 +313,6 @@ extensions: ...
   - `parameters` \- (optional) values for parameters (described in [Interface Definition YAML](#interface-definition-files)) for this interface instance
 - `types` \- structure type definitions used by signals (described below in more detail)
   - `members` \- member fields of a struct type.
-- `existing_iface_definitions` \- a list of interface definitions that exist in parsed HDL code in form of [ID](/developers_guide/internal_representation.md#internal-representation)s.
 - `extensions` \- plugin specific settings, has the same meaning as the `extensions`-property in [design files](#design-description).
 
 Interfaces can also specify which clock and reset input of the IP core they use.
@@ -684,6 +678,7 @@ signals:
 File format explanation:
 
 - `id` - identifier of the interface
+- `implementation` - (optional) `external` when the SystemVerilog `interface` construct of this definition already exists in HDL sources, e.g. when the definition was parsed from them. Topwrap then only uses it and never emits it. By default, Topwrap generates the `interface` construct whenever a module uses the interface natively.
 - `parameters` - dictionary of parameter names and their default values. Those can be used to allow Interfaces to have e.g. adjustable size data signals
 - `signals` - dictionary of signals that this interface is comprised of; each item's key is the signal name, and the value is an object with the following keys:
   - `pattern` - the regex pattern used for matching signals to ports during interface inference

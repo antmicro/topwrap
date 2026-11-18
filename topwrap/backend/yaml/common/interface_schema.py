@@ -12,7 +12,7 @@ from topwrap.common_serdes import (
     RegexpT,
     ext_field,
 )
-from topwrap.model.misc import ElaboratableValue, Identifier
+from topwrap.model.misc import ElaboratableValue, Identifier, Implementation
 
 InterfaceDefinitionSignalDirection = Literal["in", "out", "inout"]
 InterfaceDefinitionSignalRequired = Literal["required", "optional"]
@@ -63,6 +63,8 @@ class InterfaceDefinitionDescription(MarshmallowDataclassExtensions):
         InterfaceDefinitionSignalsDescription | dict[str, InterfaceDefinitionSignalDescription]
     ) = ext_field(inline_depth=2)
     parameters: Dict[str, InterfaceParameter] = ext_field(dict)
+    #: Omitted for generated interfaces; ``external`` for existing HDL.
+    implementation: Optional[Implementation] = ext_field(None, by_value=True)
 
 
 def param_to_ir_param(par: InterfaceParameter) -> Optional[ElaboratableValue]:

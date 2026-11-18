@@ -4,9 +4,9 @@
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Generic, Iterator, Optional, Set, TypeVar
+from typing import Generic, Iterator, TypeVar
 
-from topwrap.model.misc import Identifier, TranslationError
+from topwrap.model.misc import TranslationError
 from topwrap.model.module import Module
 
 _MODFORMAT = TypeVar("_MODFORMAT")
@@ -46,17 +46,6 @@ class Backend(ABC, Generic[_MODFORMAT]):
     represented by the ``Module`` class into various external formats,
     represented by the generic parameter ``_MODFORMAT``.
     """
-
-    #: List of InterfaceDefinition's that already exists in source files or has been serialized, it
-    #: is a hint for backend implementations
-    existing_interfaces: Set[Identifier]
-
-    def __init__(self, existing_interfaces: Optional[Set[Identifier]] = None):
-        if existing_interfaces is not None:
-            self.existing_interfaces = existing_interfaces
-        else:
-            self.existing_interfaces = set()
-        super().__init__()
 
     @abstractmethod
     def represent(self, module: Module, /) -> _MODFORMAT:

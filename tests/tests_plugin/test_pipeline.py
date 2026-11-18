@@ -216,7 +216,7 @@ class TestBuildPipeline:
 
 
 def test_fusesoc_output_plugin_dependencies(tmp_path: Path):
-    ctx = BuildContext([], [], None, [], Module(id=Identifier("top")), [], set())
+    ctx = BuildContext([], [], None, [], Module(id=Identifier("top")), [])
     ctx.fusesoc_dependencies.append("vendor:lib:dep:1.0")
 
     FuseSocOutputStage().write_output_to(tmp_path, ctx)

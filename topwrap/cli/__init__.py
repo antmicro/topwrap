@@ -134,17 +134,15 @@ def cmd(
         sys.exit(1)
 
 
-def load_modules_from_repos() -> tuple[Iterable[Module], set[Identifier]]:
+def load_modules_from_repos() -> Iterable[Module]:
     """Load all IR Modules from repositories and libraries in the config"""
 
     modules = list[Module]()
-    existing_ifaces = set[Identifier]()
     failed = False
     for repo in get_config().loaded_repos.values():
         for core in repo.get_resources(Core):
             try:
                 modules.append(core.top)
-                existing_ifaces.update(core.existing_ifaces_ids)
             except Exception as e:
                 logger.error(f"Could not load core '{core.name}' from repo '{repo.name}': {e}")
                 failed = True
@@ -153,7 +151,6 @@ def load_modules_from_repos() -> tuple[Iterable[Module], set[Identifier]]:
         try:
             desc = IPCoreDescription.load(path)
             modules.append(IPCoreDescriptionFrontend().parse(path, desc))
-            existing_ifaces.update(desc.existing_iface_definitions)
         except Exception as e:
             logger.error(f"Could not load module '{vlnv}' from a library ({path}): {e}")
             failed = True
@@ -163,7 +160,7 @@ def load_modules_from_repos() -> tuple[Iterable[Module], set[Identifier]]:
     if failed:
         sys.exit(1)
 
-    return (modules, existing_ifaces)
+    return modules
 
 
 def load_interfaces_from_repos() -> Iterator[InterfaceDefinition]:

@@ -201,7 +201,7 @@ def package_main(
         cli.help_print(["package"])
         sys.exit(1)
 
-    repo_modules, _ = load_modules_from_repos()
+    repo_modules = load_modules_from_repos()
     known_interfaces = list(load_interfaces_from_repos())
 
     frontend_output = SystemVerilogFrontend(
@@ -246,8 +246,7 @@ def package_main(
             version=parsed.version or "0.1",
         )
 
-    existing_ifaces = {iface.id for iface in frontend_output.interfaces}
-    backend = IpCoreDescriptionBackend(existing_ifaces)
+    backend = IpCoreDescriptionBackend()
     representation = backend.represent(module)
     module_yaml = next(backend.serialize(representation))
 

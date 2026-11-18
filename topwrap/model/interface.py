@@ -13,6 +13,7 @@ from topwrap.model.hdl_types import ElabvalueEvaluator, Logic
 from topwrap.model.misc import (
     ElaboratableValue,
     Identifier,
+    Implementation,
     ModelBase,
     ObjectId,
     Parameter,
@@ -108,15 +109,20 @@ class InterfaceDefinition(ModelBase):
     _signals: list[InterfaceSignal]
     _parameters: list[Parameter]
 
+    #: Whether native interface use requires generating its HDL definition.
+    implementation: Implementation
+
     def __init__(
         self,
         *,
         id: Identifier,
         signals: Iterable[InterfaceSignal] = (),
         parameters: Iterable[Parameter] = (),
+        implementation: Implementation = Implementation.GENERATED,
     ) -> None:
         super().__init__()
         self.id = id
+        self.implementation = implementation
         self._signals = [*signals]
         self._parameters = []
         for param in parameters:

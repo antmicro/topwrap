@@ -1,6 +1,5 @@
 # Copyright (c) 2025 Antmicro <www.antmicro.com>
 # SPDX-License-Identifier: Apache-2.0
-
 import logging
 import re
 from collections import deque
@@ -40,7 +39,14 @@ from topwrap.model.interface import (
     InterfaceSignal,
     InterfaceSignalConfiguration,
 )
-from topwrap.model.misc import ElaboratableValue, FileReference, Identifier, ObjectId, Parameter
+from topwrap.model.misc import (
+    ElaboratableValue,
+    FileReference,
+    Identifier,
+    Implementation,
+    ObjectId,
+    Parameter,
+)
 from topwrap.model.module import Module
 from topwrap.util import MISSING, is_simple_sv_literal
 
@@ -2804,7 +2810,11 @@ class _ModuleAstParserState:
                         name,
                         port_ast.lexicalPath,
                     )
-                    idef = InterfaceDefinition(id=Identifier(name=name), signals=[])
+                    idef = InterfaceDefinition(
+                        id=Identifier(name=name),
+                        signals=[],
+                        implementation=Implementation.EXTERNAL,
+                    )
                     self.parser._interfaces[name] = idef
                     self.parser._placeholder_interfaces.add(name)
                 mode = self.parser._modport_names.get((name, port_ast.modport))
@@ -3406,6 +3416,7 @@ class SystemVerilogSlangParser:
             parameters=[
                 p for a in intf_ast.parameters if (p := self._parse_parameter_ast(a)) is not None
             ],
+            implementation=Implementation.EXTERNAL,
         )
 
     # `Symbol` is a base type for all AST objects

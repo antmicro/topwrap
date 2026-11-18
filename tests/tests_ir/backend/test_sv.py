@@ -1,7 +1,5 @@
 # Copyright (c) 2025-2026 Antmicro <www.antmicro.com>
 # SPDX-License-Identifier: Apache-2.0
-
-
 import copy
 import re
 from pathlib import Path
@@ -51,7 +49,7 @@ from topwrap.model.hdl_types import (
     has_symbolic_dimensions,
 )
 from topwrap.model.interconnect import Interconnect, InterconnectParams
-from topwrap.model.misc import ElaboratableValue, Identifier, Parameter
+from topwrap.model.misc import ElaboratableValue, Identifier, Implementation, Parameter
 from topwrap.model.module import Module
 
 
@@ -546,6 +544,14 @@ endinterface
         assert len(out.modules) == 1
         assert len([*back.serialize(out, combine=True)]) == 1
         assert len([*back.serialize(out)]) == 3
+
+    def test_external_interface_definition_not_emitted(self):
+        top = copy.deepcopy(adv_top)
+        top.interfaces[0].definition.implementation = Implementation.EXTERNAL
+
+        out = SystemVerilogBackend(desc_comms=False).represent(top)
+
+        assert out.interfaces == []
 
     @pytest.mark.parametrize(
         ["module", "expected_err_count"],

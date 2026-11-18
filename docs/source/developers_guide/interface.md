@@ -1,17 +1,15 @@
 # Interface Definition
 
-Topwrap uses [interface definition files](/description_files.md#interface-definition-files) for its parsing functionality.
+Topwrap uses [interface definition files](../description_files.md#interface-definition-files) to describe interface signals and match them to HDL ports during inference.
 
-These are used to match a given set of signals that appear in the HDL source with signals in the interface definition.
-
-{class}`~topwrap.interface.InterfaceDefinition` is defined as a {class}`marshmallow_dataclass.dataclass` - this enables loading the YAML structure into Python objects and performs validation (that the YAML is in the correct format) and typechecking (that the loaded values are of the correct types).
+`InterfaceDefinitionDescription` is the dataclass schema used to load and validate YAML. `InterfaceDefinitionDescriptionFrontend` converts it to the IR `InterfaceDefinition`. The [IR class](internal_representation.md#interface) is an ordinary Python class, with an `implementation` policy indicating whether the definition is generated or already exists in HDL sources.
 
 ```{eval-rst}
-.. autoclass:: topwrap.interface.InterfaceDefinition
+.. autoclass:: topwrap.backend.yaml.common.interface_schema.InterfaceDefinitionDescription
    :members:
 
-```
+.. autoclass:: topwrap.frontend.yaml.interface.InterfaceDefinitionDescriptionFrontend
+   :members:
 
-```{eval-rst}
-.. autofunction:: topwrap.interface.get_interface_by_name
+.. autofunction:: topwrap.util.get_interface_by_id
 ```

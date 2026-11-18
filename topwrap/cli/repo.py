@@ -128,7 +128,7 @@ def parse_repo(
 
     file_srcs: List[File] = [LocalFile(s) for s in srcs if not s.is_dir()]
 
-    repo_modules, _ = load_modules_from_repos()
+    repo_modules = load_modules_from_repos()
 
     try:
         resources = ModuleFileHandler(

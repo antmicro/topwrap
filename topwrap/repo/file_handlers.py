@@ -80,13 +80,7 @@ class ModuleFileHandler(FileHandler):
                     grouping_hints=parse_grouping_hints(self.grouping_hints),
                 )
 
-            resources.append(
-                Core(
-                    mod.id.name,
-                    top_or_source_yaml=mod,
-                    existing_ifaces=set([iface.id for iface in frontend_output.interfaces]),
-                )
-            )
+            resources.append(Core(mod.id.name, top_or_source_yaml=mod))
 
         for iface in frontend_output.interfaces:
             resources.append(InterfaceDefinitionResource(iface))

@@ -8,6 +8,7 @@ import logging
 import re
 from abc import ABC
 from dataclasses import dataclass, field
+from enum import Enum
 from itertools import chain
 from math import inf
 from pathlib import Path
@@ -271,6 +272,16 @@ class ElaboratableValue:
 
 # FIXME: this is **very** permissive
 VLNV_RE = re.compile(r"^([^:]*):([^:]*):([^:]*)(?::([^:]*))?$")
+
+
+class Implementation(Enum):
+    """The HDL source for a module or interface definition."""
+
+    #: Existing HDL; backends omit its definition.
+    EXTERNAL = "external"
+
+    #: Backends emit the module body or interface definition.
+    GENERATED = "generated"
 
 
 @dataclass(frozen=True)

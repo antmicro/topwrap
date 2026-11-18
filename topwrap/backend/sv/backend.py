@@ -1,11 +1,10 @@
 # Copyright (c) 2025 Antmicro <www.antmicro.com>
 # SPDX-License-Identifier: Apache-2.0
-
 import copy
 import logging
 from collections import defaultdict
 from dataclasses import dataclass
-from typing import ClassVar, Iterable, Iterator, Optional, Set
+from typing import ClassVar, Iterable, Iterator, Optional
 
 from jinja2 import Template
 from typing_extensions import override
@@ -25,7 +24,7 @@ from topwrap.model.interface import (
     InterfaceMode,
     InterfaceSignal,
 )
-from topwrap.model.misc import Identifier, ObjectId
+from topwrap.model.misc import Implementation, ObjectId
 from topwrap.model.module import Module
 
 logger = logging.getLogger(__name__)
@@ -49,7 +48,6 @@ class SystemVerilogBackend(Backend[SVOutput]):
 
     def __init__(
         self,
-        existing_interfaces: Optional[Set[Identifier]] = None,
         modules: Iterable[Module] = (),
         all_pins: bool = False,
         desc_comms: bool = True,
@@ -66,7 +64,7 @@ class SystemVerilogBackend(Backend[SVOutput]):
             defined externally). Mainly for debugging purposes.
         """
 
-        super().__init__(existing_interfaces)
+        super().__init__()
         self.all_pins = all_pins
         self.desc_comms = desc_comms
         self.mod_stubs = mod_stubs
@@ -88,8 +86,6 @@ class SystemVerilogBackend(Backend[SVOutput]):
         intfs = set[ObjectId[InterfaceDefinition]]()
         mods_to_repr = list[Design]()
 
-        existing_ifaces_ids = set(self.existing_interfaces)
-
         def _try_append(log: Logic):
             if log.name is not None and log.name not in pkg_items:
                 pkg_items[log.name] = log
@@ -102,7 +98,7 @@ class SystemVerilogBackend(Backend[SVOutput]):
                 _try_append(port.type)
             for intf in mod.interfaces:
                 if intf.has_independent_signals:
-                    if intf.definition.id not in existing_ifaces_ids:
+                    if intf.definition.implementation is Implementation.GENERATED:
                         intfs.add(intf.definition._id)
                 for sig in intf.signals:
                     _try_append(sig.resolve().type)

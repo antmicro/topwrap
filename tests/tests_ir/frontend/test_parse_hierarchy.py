@@ -18,6 +18,15 @@ from topwrap.backend.kpm.backend import KpmBackend
 from topwrap.backend.sv.backend import SystemVerilogBackend
 from topwrap.frontend.frontend import FrontendApproach
 from topwrap.frontend.sv.frontend import SystemVerilogFrontend
+from topwrap.model.misc import Implementation
+from topwrap.model.module import Module
+
+
+def _emit_interfaces(top: Module):
+    """Emit parsed interface definitions so that the generated SV is self-contained."""
+    for mod in top.hierarchy():
+        for intf in mod.interfaces:
+            intf.definition.implementation = Implementation.GENERATED
 
 
 @pytest.mark.parametrize(
@@ -54,6 +63,7 @@ def test_parse_hierarchy_sv_roundtrip(tmp_path: Path):
         top = modules[modname]
 
         backend = SystemVerilogBackend(all_pins=True, desc_comms=False, mod_stubs=True)
+        _emit_interfaces(top)
         [out] = list(backend.serialize(backend.represent(top), combine=True))
 
         verilog_path = tmp_path / f"{modname}.sv"
@@ -61,6 +71,7 @@ def test_parse_hierarchy_sv_roundtrip(tmp_path: Path):
 
         modules2 = {m.id.name: m for m in frontend.parse_files([verilog_path]).modules}
         top2 = modules2[modname]
+        _emit_interfaces(top2)
         [out2] = list(backend.serialize(backend.represent(top2), combine=True))
 
         assert normalize_sv(out.content) == normalize_sv(out2.content)

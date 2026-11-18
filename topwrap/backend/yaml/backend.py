@@ -4,7 +4,7 @@
 import logging
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable, Iterator, Optional, Set, Union
+from typing import Iterable, Iterator, Optional, Union
 
 import yaml
 from typing_extensions import Any, override
@@ -99,12 +99,6 @@ class DesignDescriptionBackendException(BackendParseException):
 
 
 class IpCoreDescriptionBackend(Backend[IpCoreDescriptionOutput]):
-    def __init__(
-        self,
-        existing_interfaces: Optional[Set[Identifier]] = None,
-    ) -> None:
-        super().__init__(existing_interfaces)
-
     @override
     def represent(self, module: Module) -> IpCoreDescriptionOutput:
         """
@@ -135,9 +129,6 @@ class IpCoreDescriptionBackend(Backend[IpCoreDescriptionOutput]):
             resets=resets,
             types=types,
             extensions=extensions,
-            existing_iface_definitions=sorted(
-                self.existing_interfaces, key=lambda id: id.combined()
-            ),
         )
 
         return IpCoreDescriptionOutput(base_name=module.id.combined(), description=desc)
@@ -347,13 +338,8 @@ class IpCoreDescriptionBackend(Backend[IpCoreDescriptionOutput]):
 class DesignDescriptionBackend(Backend[DesignDescriptionOutput]):
     _positions_file: Optional[Path]
 
-    def __init__(
-        self,
-        existing_interfaces: Optional[Set[Identifier]] = None,
-        *,
-        positions_file: Optional[Path] = None,
-    ):
-        super().__init__(existing_interfaces)
+    def __init__(self, *, positions_file: Optional[Path] = None):
+        super().__init__()
         self._positions_file = positions_file
 
     @override
