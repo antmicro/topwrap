@@ -442,45 +442,6 @@ class KPM:
         await KPM.kpm_run_client_task
 
 
-@cli.command(name="ipxact_gen", show=False)
-def generate_ipxact(
-    design: Annotated[ExistingFile, Parameter(alias="-d")],
-    build_dir: Annotated[Optional[Path], Parameter(alias="-b")] = None,
-    gensrc_dir: Annotated[Optional[Path], Parameter(alias="-g")] = None,
-    iface_compliance: Annotated[
-        bool, Parameter(alias="-i", negative="--no-iface-compliance")
-    ] = False,
-):
-    """Generate IP-XACT 2022 files from a top design YAML file.
-
-    Parameters
-    ---------
-    design
-        Top design file.
-    build_dir
-        Output build directory.
-    gensrc_dir
-        Output directory for generated files (defaults to --build-dir).
-    iface_compliance
-        Force intterfdace compliance checking.
-    """
-    if build_dir is None:
-        build_dir = Path("build")
-    if gensrc_dir is None:
-        gensrc_dir = Path(build_dir)
-
-    outdir = OutputDir(build_dir, gensrc_dir)
-
-    get_config().force_interface_compliance = iface_compliance
-
-    try:
-        pipeline = BuildPipeline.yaml_ipxact_pipeline()
-        pipeline.run_files([], design, outdir)
-    except BuildException as e:
-        logger.error(f"{e}")
-        sys.exit(1)
-
-
 @cli.command(name="kpm_client", show=False)
 def kpm_client_main(
     yamlfiles: Annotated[

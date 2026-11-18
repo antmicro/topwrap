@@ -115,7 +115,6 @@ class TestCli:
         ("command", "pipeline_factory"),
         [
             (("build", "-d", "tests/test_cli/sample_design.yaml"), "yaml_sv_pipeline"),
-            (("ipxact_gen", "tests/test_cli/sample_design.yaml"), "yaml_ipxact_pipeline"),
             (("specification",), "yaml_kpm_spec_pipeline"),
             (("dataflow", "-d", "tests/test_cli/sample_design.yaml"), "yaml_kpm_flow_pipeline"),
         ],
@@ -140,6 +139,36 @@ class TestCli:
             run_cli(*command)
 
         assert exc_info.value.code == 1
+
+    @pytest.mark.parametrize(
+        ("command", "pipeline_factory", "replacement"),
+        [
+            (
+                ("build", "-d", "tests/test_cli/sample_design.yaml"),
+                "yaml_sv_pipeline",
+                "generate",
+            ),
+        ],
+    )
+    def test_deprecated_commands_warn(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        command: tuple[str, ...],
+        pipeline_factory: str,
+        replacement: str,
+    ):
+        class NoopPipeline:
+            def run_files(self, *_args, **_kwargs):
+                pass
+
+        monkeypatch.setattr(
+            topwrap.cli.main.BuildPipeline,
+            pipeline_factory,
+            staticmethod(lambda *_args, **_kwargs: NoopPipeline()),
+        )
+
+        with pytest.warns(DeprecationWarning, match=f"'{command[0]}'.*'{replacement}'"):
+            run_cli(*command)
 
     def test_kpm_client_returns_error_status_when_pipeline_preparation_fails(
         self, monkeypatch: pytest.MonkeyPatch

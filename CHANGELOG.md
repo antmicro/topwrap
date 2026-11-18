@@ -54,6 +54,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `topwrap build` is deprecated and will be removed in 1.0. Users must switch to `topwrap generate`
 - Deprecated commands are hidden from the CLI help texts, but still accessible
 
+### Removed
+
+- `topwrap ipxact_gen` has been removed. Use `topwrap generate --ipxact` instead
+
 ## [0.7.0]
 
 ### Added

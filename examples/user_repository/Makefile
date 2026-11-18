@@ -8,7 +8,7 @@ REPO_NAME = repo
 all: $(JSONS)
 
 generate_ipxact: project.yaml $(REPO_NAME)
-	topwrap ipxact_gen -d $<
+	topwrap generate --ipxact $<
 
 $(JSONS):
 	topwrap specification -d project.yaml
