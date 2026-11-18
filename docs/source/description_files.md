@@ -218,7 +218,7 @@ See the [Constant example](examples.md#constant) for a runnable usage of this co
 :::{warning}
 `topwrap extract` only captures the top module's external signals, interfaces, clocks, resets and parameters - it does not preserve internal hierarchy.
 If the design's top module is itself composed of sub-instances (via `hierarchies`/`ips`), that internal composition (instances, sub-hierarchies, internal connections) is not included in the generated IP description; the design is reduced to a single black-box IP core described only by what's externally visible.
-If you need to preserve the internal structure, use the [design description](#design-description) format instead (the output of `topwrap build`), which does capture instances and connections.
+If you need to preserve the internal structure, use the [design description](#design-description) format instead (the input to `topwrap generate`), which does capture instances and connections.
 :::
 
 The example below presents an example IP YAML core description file.

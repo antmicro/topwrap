@@ -64,9 +64,9 @@ class TestCli:
         # Removing invalid repo so other tests won't be affected by it
         del get_config().repositories["this_could_be_a_repo"]
 
-    def test_build_main(self, build_design_yaml: Path, tmp_path: Path):
-        run_cli("build", "-d", str(build_design_yaml), "-b", str(tmp_path))
-        assert Path(tmp_path / "top.sv").exists()
+    def test_generate_verilog(self, build_design_yaml: Path, tmp_path: Path):
+        run_cli("generate", str(build_design_yaml), "--verilog", "-t", str(tmp_path))
+        assert Path(tmp_path / "src" / "top.sv").exists()
 
     def test_generate_fusesoc_includes_library_dependencies_and_options(self, tmp_path: Path):
         example_dir = tmp_path / "library"
@@ -99,13 +99,22 @@ class TestCli:
 
     def test_main_handle_validation_exception(self):
         with pytest.raises(SystemExit) as exc_info:
-            run_cli("build", "-d", "./tests/test_cli/sample_design.yaml")
+            run_cli("generate", "./tests/test_cli/sample_design.yaml", "--verilog")
         assert exc_info.value.code == 1
 
     @pytest.mark.parametrize(
         ("command", "pipeline_factory"),
         [
-            (("build", "-d", "tests/test_cli/sample_design.yaml"), "yaml_sv_pipeline"),
+            (("generate", "tests/test_cli/sample_design.yaml", "--verilog"), "yaml_sv_pipeline"),
+            (("generate", "tests/test_cli/sample_design.yaml", "--ipxact"), "yaml_ipxact_pipeline"),
+            (
+                ("generate", "tests/test_cli/sample_design.yaml", "--specification"),
+                "yaml_kpm_spec_pipeline",
+            ),
+            (
+                ("generate", "tests/test_cli/sample_design.yaml", "--diagram"),
+                "yaml_kpm_flow_pipeline",
+            ),
         ],
     )
     def test_pipeline_commands_return_error_status(
@@ -130,33 +139,13 @@ class TestCli:
         assert exc_info.value.code == 1
 
     @pytest.mark.parametrize(
-        ("command", "pipeline_factory", "replacement"),
+        ("command", "replacement"),
         [
-            (
-                ("build", "-d", "tests/test_cli/sample_design.yaml"),
-                "yaml_sv_pipeline",
-                "generate",
-            ),
+            (("repo", "list"), "topwrap library"),
         ],
     )
-    def test_deprecated_commands_warn(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        command: tuple[str, ...],
-        pipeline_factory: str,
-        replacement: str,
-    ):
-        class NoopPipeline:
-            def run_files(self, *_args, **_kwargs):
-                pass
-
-        monkeypatch.setattr(
-            topwrap.cli.main.BuildPipeline,
-            pipeline_factory,
-            staticmethod(lambda *_args, **_kwargs: NoopPipeline()),
-        )
-
-        with pytest.warns(DeprecationWarning, match=f"'{command[0]}'.*'{replacement}'"):
+    def test_deprecated_commands_warn(self, command: tuple[str, ...], replacement: str):
+        with pytest.warns(DeprecationWarning, match=f"'topwrap {command[0]}'.*'{replacement}'"):
             run_cli(*command)
 
     def test_gui_client_returns_error_status_when_pipeline_preparation_fails(

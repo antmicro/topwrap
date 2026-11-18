@@ -17,8 +17,8 @@ $(REPO_NAME): $(IPCORE_SOURCES)
 	topwrap repo init ${REPO_NAME} ${REPO_NAME}
 	topwrap repo parse ${REPO_NAME} ${IPCORE_SOURCES} --inference
 
-build/simple_soc.sv: project.yaml $(REPO_NAME) | build
-	topwrap --repo ${REPO_NAME} build -b build --design $< --fuse --sources sources
+build/src/simple_soc.sv: project.yaml $(REPO_NAME) | build
+	topwrap --repo ${REPO_NAME} generate --verilog --fusesoc --sources sources -t build $<
 
 build/helloworld.bin: helloworld.asm | build
 	riscv64-unknown-elf-as -mabi=ilp32 -march=rv32i -o $@ $<
@@ -29,15 +29,15 @@ build/bios.bin: build/helloworld.bin | build
 build/bios.init: build/bios.bin | build
 	hexdump -v -e '1/4 "%08X\n"' $< > $@
 
-build/simple_soc.bit: simple_soc.tcl build/bios.init $(IPCORE_SOURCES) build/simple_soc.sv | build
+build/simple_soc.bit: simple_soc.tcl build/bios.init $(IPCORE_SOURCES) build/src/simple_soc.sv | build
 	vivado -mode batch -source $<
 
 $(JSONS): $(REPO_NAME)
 	topwrap --repo ${REPO_NAME} generate --specification --diagram -t . project.yaml
 
-generate: build/simple_soc.sv
+generate: build/src/simple_soc.sv
 
-build-sim: build/simple_soc.sv
+build-sim: build/src/simple_soc.sv
 	$(MAKE) -f verilator.mk
 
 sim: build-sim build/bios.init obj_dir/Vsimple_soc

@@ -17,13 +17,13 @@ $(REPO_NAME): $(IPCORE_SOURCES)
 		topwrap repo parse ${REPO_NAME} ${IPCORE_SOURCES} --inference; \
 	fi
 
-build/simple_soc.sv: project.yaml $(REPO_NAME) | build
-	topwrap --repo ${REPO_NAME} build -b build --design $< --fuse
+build/src/simple_soc.sv: project.yaml $(REPO_NAME) | build
+	topwrap --repo ${REPO_NAME} generate --verilog --fusesoc -t build $<
 
 $(JSONS): $(REPO_NAME)
 	topwrap --repo ${REPO_NAME} generate --specification --diagram -t . project.yaml
 
-generate: build/simple_soc.sv
+generate: build/src/simple_soc.sv
 
 clean:
 	rm -rf build

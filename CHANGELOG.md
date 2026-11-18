@@ -51,11 +51,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Deprecated
 
 - The user repository mechanism is deprecated and will be removed in 1.0. Users must switch to the new library mechanism
-- `topwrap build` is deprecated and will be removed in 1.0. Users must switch to `topwrap generate`
 - Deprecated commands are hidden from the CLI help texts, but still accessible
 
 ### Removed
 
+- `topwrap build` has been removed. Use `topwrap generate --verilog` instead (`--fuse` is now `--fusesoc`, and generated files are written to `<target-dir>/src`)
 - `topwrap ipxact_gen` has been removed. Use `topwrap generate --ipxact` instead
 - `topwrap specification` and `topwrap dataflow` have been removed. Use `topwrap generate --specification` and `topwrap generate --diagram` instead
 - `topwrap kpm_client` and `topwrap kpm_run_server` have been removed. Use `topwrap gui` instead (`topwrap gui --no-use-server` to only run the client against an already running server)

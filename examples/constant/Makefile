@@ -17,7 +17,7 @@ JSONS = kpm_spec.json kpm_dataflow.json
 # Topwrap
 # -------------------------------------
 generate: copy_sources
-	topwrap build --design ${DESIGN} --sources ${SOURCE_DIR}
+	topwrap generate --verilog ${DESIGN}
 
 extract:
 	topwrap extract --design ${DESIGN} --build-dir ${BUILD_DIR}

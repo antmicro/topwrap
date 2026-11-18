@@ -29,7 +29,7 @@ parse: clean setup
 	topwrap repo parse ${REPO_NAME} ${SOURCE_DIR}
 
 generate: parse copy_sources
-	topwrap --repo ${REPO_NAME} build --design ${DESIGN} --fuse --part ${PART} --sources ${SOURCE_DIR}
+	topwrap --repo ${REPO_NAME} generate --verilog --fusesoc --part ${PART} --sources ${SOURCE_DIR} ${DESIGN}
 
 # -------------------------------------
 # Bitstream generation

@@ -40,73 +40,13 @@ from topwrap.plugin.steps import (
     YamlIpOutputStage,
 )
 from topwrap.repo.files import DEFAULT_GIT_CACHE_DIR
-from topwrap.util import JsonType, get_config, warn_deprecated
+from topwrap.util import JsonType, get_config
 
 logger = logging.getLogger(__name__)
 
 
 def main():
     cli.meta(console=rich.console.Console())
-
-
-@cli.command(name="build", show=False)
-def build_main(
-    *,
-    sources: Annotated[
-        Tuple[ExistingDirectory, ...], Parameter(alias="-s", negative="--empty-sources")
-    ] = (),
-    design: Annotated[ExistingFile, Parameter(alias="-d")],
-    build_dir: Annotated[Optional[Path], Parameter(alias="-b")] = None,
-    gensrc_dir: Annotated[Optional[Path], Parameter(alias="-g")] = None,
-    fuse: Annotated[bool, Parameter(alias="-f", negative="--no-fuse")] = False,
-    part: Annotated[Optional[str], Parameter(alias="-p")] = None,
-    iface_compliance: Annotated[
-        bool, Parameter(alias="-i", negative="--no-iface-compliance")
-    ] = False,
-):
-    """Generate SystemVerilog from a top design YAML file.
-
-    .. deprecated:: 1.0.0
-
-    Parameters
-    ----------
-    sources
-        Directories to scan for additional sources.
-    design
-        Top design file.
-    build_dir
-        Output build directory.
-    gensrc_dir
-        Output directory for generated files (defaults to --build-dir).
-    fuse
-        Generate a FuseSoC .core file for further synthesis.
-    part
-        FPGA part number (ignored without --fuse).
-    iface_compliance
-        Force interface compliance checking.
-    """
-    warn_deprecated(
-        "the 'build' command is deprecated and will be removed in 1.0.0; use 'generate'"
-    )
-
-    if build_dir is None:
-        build_dir = Path("build")
-
-    if gensrc_dir is None:
-        gensrc_dir = Path(build_dir)
-
-    get_config().force_interface_compliance = iface_compliance
-
-    outdir = OutputDir(build_dir, gensrc_dir)
-
-    try:
-        pipeline = BuildPipeline.yaml_sv_pipeline(
-            fuse=fuse, fuse_part=part, fuse_src_dirs=list(sources)
-        )
-        pipeline.run_files([], design, outdir)
-    except BuildException as e:
-        logger.error(f"{e}")
-        sys.exit(1)
 
 
 def one_true(argument_collection: ArgumentCollection):

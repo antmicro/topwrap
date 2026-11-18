@@ -5,7 +5,7 @@
 A custom logging configuration file can be provided with the `--log-cfg` option:
 
 ```bash
-topwrap --log-cfg logger.cfg build --design {design_name.yaml}
+topwrap --log-cfg logger.cfg generate --verilog {design_name.yaml}
 ```
 
 Example configuration:

@@ -9,7 +9,7 @@ build:
 	mkdir build
 
 generate: build
-	topwrap build --design project.yaml --fuse --sources sources
+	topwrap generate --verilog --fusesoc --sources sources project.yaml
 
 copy_sources: build
 	cp -rf sources/ build/

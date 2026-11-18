@@ -20,7 +20,7 @@ $(JSONS): $(REPO)
 	topwrap generate --specification --diagram -t . design.yaml
 
 generate: $(REPO)
-	topwrap build -d design.yaml
+	topwrap generate --verilog design.yaml
 
 clean:
 	rm -f $(JSONS)

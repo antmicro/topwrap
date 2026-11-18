@@ -22,7 +22,7 @@ FLIST_FILE_INCLUDES = $(BUILD_DIR)/axi_includes.f
 FLIST_SOURCES=$(strip $(file < $(FLIST_FILE_SOURCES)))
 FLIST_INCLUDES=$(strip $(file < $(FLIST_FILE_INCLUDES)))
 
-VERILOG_SRC = $(FLIST_SOURCES) $(BUILD_DIR)/axi_interconnect_example.sv $(PROJECT_DIR)/sources/manager_axi.v $(PROJECT_DIR)/sources/subordinator_axi.v $(PROJECT_DIR)/testbench.sv
+VERILOG_SRC = $(FLIST_SOURCES) $(BUILD_DIR)/src/axi_interconnect_example.sv $(PROJECT_DIR)/sources/manager_axi.v $(PROJECT_DIR)/sources/subordinator_axi.v $(PROJECT_DIR)/testbench.sv
 
 INCLUDE_FILES = $(FLIST_INCLUDES)
 
@@ -42,17 +42,17 @@ $(REPO_NAME): $(IPCORE_SOURCES)
 $(FLIST_FILE_SOURCES) $(FLIST_FILE_INCLUDES): $(SCRIPTS_DIR)/gen_flist.py | build
 	python3 $< $(FLIST_FILE_SOURCES) $(FLIST_FILE_INCLUDES)
 
-$(BUILD_DIR)/axi_interconnect_example.sv: design.yaml $(FLIST_FILE_SOURCES) $(IPCORE_YAMLS) $(REPO_NAME) | build
-	topwrap build -b build --design $<
+$(BUILD_DIR)/src/axi_interconnect_example.sv: design.yaml $(FLIST_FILE_SOURCES) $(IPCORE_YAMLS) $(REPO_NAME) | build
+	topwrap generate --verilog -t $(BUILD_DIR) $<
 
 $(JSONS): $(REPO_NAME)
 	topwrap generate --specification --diagram -t . design.yaml
 
 repo: $(REPO_NAME)
 
-generate: $(BUILD_DIR)/axi_interconnect_example.sv
+generate: $(BUILD_DIR)/src/axi_interconnect_example.sv
 
-build-sim: $(BUILD_DIR)/axi_interconnect_example.sv $(BUILD_DIR)/obj_dir/Vtop
+build-sim: $(BUILD_DIR)/src/axi_interconnect_example.sv $(BUILD_DIR)/obj_dir/Vtop
 
 test:
 	@echo $(INCLUDE_FILES)

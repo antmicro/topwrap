@@ -12,7 +12,7 @@ read_verilog {sources/crg.v}
 read_verilog -sv {sources/mem.v}
 read_verilog {sources/VexRiscv.v}
 read_verilog -sv {sources/wb_uart.v}
-read_verilog -sv {build/simple_soc.sv}
+read_verilog -sv {build/src/simple_soc.sv}
 
 # Add constraints
 
