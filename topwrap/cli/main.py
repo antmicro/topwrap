@@ -444,74 +444,6 @@ class KPM:
         await KPM.kpm_run_client_task
 
 
-@cli.command(name="kpm_client", show=False)
-def kpm_client_main(
-    yamlfiles: Annotated[
-        Tuple[ExistingFile, ...], Parameter(alias="-y", negative="--empty-yamlfiles")
-    ] = (),
-    *,
-    host: Annotated[str, Parameter(alias="-H")] = DEFAULT_SERVER_ADDR,
-    port: Annotated[int, Parameter(alias="-p")] = DEFAULT_SERVER_PORT,
-    design: Annotated[Optional[ExistingFile], Parameter(alias="-d")] = None,
-    build_dir: Annotated[Optional[Path], Parameter(alias="-b")] = None,
-):
-    """Run a client app that connects to a running KPM server.
-
-    .. deprecated:: 1.0.0
-
-    Parameters
-    ----------
-    yamlfiles
-        Module YAML files to load.
-    host
-        KPM server address.
-    port
-        KPM server listening port.
-    design
-        Design file to load initially.
-    build_dir
-        Output directory for generated files.
-    """
-    if build_dir is None:
-        build_dir = Path("build")
-
-    KPM.run_client(host, port, design, yamlfiles, build_dir)
-    KPM.cleanup()
-
-
-@cli.command(name="kpm_run_server", show=False)
-def kpm_run_server(
-    server_host: Annotated[str, Parameter(alias="-s")] = DEFAULT_SERVER_ADDR,
-    server_port: Annotated[int, Parameter(alias="-S")] = DEFAULT_SERVER_PORT,
-    backend_host: Annotated[str, Parameter(alias="-b")] = DEFAULT_BACKEND_ADDR,
-    backend_port: Annotated[int, Parameter(alias="-B")] = DEFAULT_BACKEND_PORT,
-    verbosity: Annotated[str, Parameter(alias="-v")] = "INFO",
-    preserve_parent_state: Annotated[
-        bool, Parameter(alias="-p", negative="--no-preserve-parent-state")
-    ] = False,
-    follow_symlink: Annotated[bool, Parameter(alias="-f", negative="--no-follow-symlink")] = False,
-):
-    """Run a KPM server using Pipeline Manager's bundled frontend.
-
-    .. deprecated:: 1.0.0
-    """
-    try:
-        KPM.run_server(
-            preserve_parent_state=preserve_parent_state,
-            server_host=server_host,
-            server_port=server_port,
-            backend_host=backend_host,
-            backend_port=backend_port,
-            verbosity=verbosity,
-            follow_symlink=follow_symlink,
-        )
-    except Exception as e:
-        logging.error(f"{e}")
-        sys.exit(1)
-    finally:
-        KPM.cleanup()
-
-
 class CacheTarget(str, Enum):
     GIT = "git"
     ALL = "all"
@@ -590,17 +522,21 @@ def topwrap_gui(
 
     threading.excepthook = lambda args, error_queue=error_queue: error_queue.put(args)
 
-    def wait_for_event_or_raise_error(
-        event: Callable[[], bool], error_queue: queue.Queue[threading.ExceptHookArgs]
-    ):
-        while True:
-            if not event():
-                break
+    def wait_while_or_raise_error(condition: Callable[[], bool]):
+        """Block while ``condition`` holds, re-raising any exception from a worker thread.
+
+        The error queue is checked once more after the wait ends, so an exception from a
+        thread that terminated (and thereby ended the wait) is not lost.
+        """
+        while condition():
             try:
-                except_hook_args = error_queue.get(timeout=0.5)
-                raise except_hook_args.exc_value
+                raise error_queue.get(timeout=0.5).exc_value
             except queue.Empty:
                 pass
+        try:
+            raise error_queue.get_nowait().exc_value
+        except queue.Empty:
+            pass
 
     try:
         server_thread = threading.Thread(
@@ -622,14 +558,9 @@ def topwrap_gui(
 
             logging.info("Waiting for KPM server to initialize")
 
-            while True:
-                if server_ready_event.is_set():
-                    break
-                try:
-                    except_hook_args = error_queue.get(timeout=0.5)
-                    raise except_hook_args.exc_value
-                except queue.Empty:
-                    pass
+            wait_while_or_raise_error(
+                lambda: not server_ready_event.is_set() and server_thread.is_alive()
+            )
 
             logging.info("KPM server initialized")
 
@@ -648,13 +579,16 @@ def topwrap_gui(
         )
         client_thread.start()
 
-        wait_for_event_or_raise_error(client_ready_event.is_set, error_queue)
+        wait_while_or_raise_error(
+            lambda: not client_ready_event.is_set() and client_thread.is_alive()
+        )
 
         if use_server:
             logging.info("Opening browser with KPM GUI")
             webbrowser.open(f"http://{backend_host}:{backend_port}")
 
-        wait_for_event_or_raise_error(server_thread.is_alive, error_queue)
+        # Without our own server, keep running for as long as the client stays connected
+        wait_while_or_raise_error(server_thread.is_alive if use_server else client_thread.is_alive)
 
     except Exception as e:
         logging.error(f"{e}")

@@ -159,7 +159,7 @@ class TestCli:
         with pytest.warns(DeprecationWarning, match=f"'{command[0]}'.*'{replacement}'"):
             run_cli(*command)
 
-    def test_kpm_client_returns_error_status_when_pipeline_preparation_fails(
+    def test_gui_client_returns_error_status_when_pipeline_preparation_fails(
         self, monkeypatch: pytest.MonkeyPatch
     ):
         class FailingPipeline:
@@ -173,7 +173,7 @@ class TestCli:
         )
 
         with pytest.raises(SystemExit) as exc_info:
-            run_cli("kpm_client")
+            run_cli("gui", "--no-use-server")
 
         assert exc_info.value.code == 1
 
@@ -218,14 +218,6 @@ class TestCli:
                 socket_exit.set()
                 raise e
             assert future.result()
-
-    def test_kpm_run_server_returns_error_status(self, monkeypatch: pytest.MonkeyPatch):
-        monkeypatch.setattr(topwrap.cli.main.KPM, "run_server", staticmethod(fail_to_run_server))
-
-        with pytest.raises(SystemExit) as exc_info:
-            run_cli("kpm_run_server")
-
-        assert exc_info.value.code == 1
 
     def test_gui_returns_error_status_when_server_startup_fails(
         self, monkeypatch: pytest.MonkeyPatch

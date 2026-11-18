@@ -58,6 +58,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `topwrap ipxact_gen` has been removed. Use `topwrap generate --ipxact` instead
 - `topwrap specification` and `topwrap dataflow` have been removed. Use `topwrap generate --specification` and `topwrap generate --diagram` instead
+- `topwrap kpm_client` and `topwrap kpm_run_server` have been removed. Use `topwrap gui` instead (`topwrap gui --no-use-server` to only run the client against an already running server)
 
 ## [0.7.0]
 
