@@ -50,15 +50,15 @@
         ]
       },
       {
-        "name": "IP Cores",
-        "nodeLayers": [
-          "IP Cores"
-        ]
-      },
-      {
         "name": "Identifiers",
         "nodeLayers": [
           "Identifiers"
+        ]
+      },
+      {
+        "name": "Modules",
+        "nodeLayers": [
+          "Modules"
         ]
       }
     ],
@@ -484,7 +484,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "c_mod_1 v0.1 (vendor/libdefault)",
       "properties": [
         {
@@ -529,7 +529,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "c_mod_2 v0.1 (vendor/libdefault)"
     },
     {
@@ -579,7 +579,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "c_mod_3 v0.1 (vendor/libdefault)"
     },
     {
@@ -592,7 +592,7 @@
           "name": "complex_sub",
           "vendor": "vendor"
         },
-        "source": "examples/hierarchy/project.yaml"
+        "source": null
       },
       "category": "vendor/libdefault",
       "interfaces": [
@@ -609,7 +609,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "complex_sub v0.1 (vendor/libdefault)"
     },
     {
@@ -622,7 +622,7 @@
           "name": "counter",
           "vendor": "vendor"
         },
-        "source": "examples/hierarchy/project.yaml"
+        "source": null
       },
       "category": "vendor/libdefault",
       "interfaces": [
@@ -645,7 +645,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "counter v0.1 (vendor/libdefault)"
     },
     {
@@ -689,7 +689,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "s1_mod_1 v0.1 (vendor/libdefault)"
     },
     {
@@ -727,7 +727,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "s1_mod_2 v0.1 (vendor/libdefault)"
     },
     {
@@ -765,7 +765,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "s1_mod_3 v0.1 (vendor/libdefault)",
       "properties": [
         {
@@ -822,7 +822,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "s2_mod_1 v0.1 (vendor/libdefault)"
     },
     {
@@ -866,7 +866,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "s2_mod_2 v0.1 (vendor/libdefault)"
     },
     {
@@ -879,7 +879,7 @@
           "name": "sub_1",
           "vendor": "vendor"
         },
-        "source": "examples/hierarchy/project.yaml"
+        "source": null
       },
       "category": "vendor/libdefault",
       "interfaces": [
@@ -908,7 +908,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "sub_1 v0.1 (vendor/libdefault)"
     },
     {
@@ -921,7 +921,7 @@
           "name": "sub_2",
           "vendor": "vendor"
         },
-        "source": "examples/hierarchy/project.yaml"
+        "source": null
       },
       "category": "vendor/libdefault",
       "interfaces": [
@@ -944,7 +944,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "sub_2 v0.1 (vendor/libdefault)"
     },
     {
@@ -980,7 +980,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "top v0.1 (vendor/libdefault)"
     }
   ]

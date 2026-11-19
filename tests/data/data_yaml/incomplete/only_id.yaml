@@ -1,4 +1,5 @@
-name: small_example
-version: '3.3'
-library: examples
-vendor: antmicro.com
+id:
+  name: small_example
+  vendor: antmicro.com
+  library: examples
+  version: '3.3'

@@ -1,14 +1,13 @@
-# Copyright (c) 2023-2024 Antmicro <www.antmicro.com>
-# SPDX-License-Identifier: Apache-2.0
-
-name: cnt
-
 parameters:
   CNT_WIDTH: 32
-
 signals:
   in:
-    - clk
-    - en
+  - clk
+  - en
   out:
-    - [cnt, CNT_WIDTH-1, 0]
+  - - cnt
+    - CNT_WIDTH-1
+    - 0
+id:
+  name: cnt
+implementation: external

@@ -23,10 +23,7 @@ interfaces:
         wdata: [m_axil_wdata, (AXIL_DATA_WIDTH-1), 0]
         wstrb: [m_axil_wstrb, (AXIL_STRB_WIDTH-1), 0]
         wvalid: m_axil_wvalid
-    type:
-      name: axi4lite
-      vendor: vendor
-      library: libdefault
+    type: vendor:libdefault:axi4lite:0.1
   s_axi:
     mode: subordinate
     signals:
@@ -67,14 +64,12 @@ interfaces:
         rresp: [s_axi_rresp, 1, 0]
         rvalid: s_axi_rvalid
         wready: s_axi_wready
-    type:
-      name: axi3
-      vendor: vendor
-      library: libdefault
+    type: vendor:libdefault:axi3:0.1
 id:
   library: libdefault
   vendor: vendor
   name: axi_axil_adapter
+implementation: external
 parameters:
   ADDR_WIDTH: 32
   AXIL_DATA_WIDTH: 32

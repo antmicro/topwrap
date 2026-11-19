@@ -5,6 +5,7 @@ id:
   library: libdefault
   vendor: vendor
   name: ps7
+implementation: external
 
 signals:
     in:
@@ -16,10 +17,7 @@ signals:
 
 interfaces:
     M_AXI_GP0:
-        type:
-            name: axi4
-            vendor: vendor
-            library: libdefault
+        type: vendor:libdefault:axi4:0.1
         mode: manager
         signals:
             in:

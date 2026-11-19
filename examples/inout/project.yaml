@@ -1,45 +1,45 @@
-# Copyright (c) 2023-2024 Antmicro <www.antmicro.com>
-# SPDX-License-Identifier: Apache-2.0
-
-name: project_top
-
-ips:
-  ip_ibuf:
-    file: repo[my_repo]:ibuf
-  ip_obuf:
-    file: repo[my_repo]:obuf
-  ip_iobuf:
-    file: repo[my_repo]:iobuf
-
-connections:
-  ports:
-    ip_obuf:
-      clk: PORT_CLK
-      rst: PORT_RST
-      oe: PORT_CLK
-      a: PORT_IN
-      z: PORT_OUT_0
-    ip_iobuf:
-      clk: PORT_CLK
-      rst: PORT_RST
-      oe: PORT_CLK
-      a: PORT_IN
-      y: PORT_OUT_1
+id:
+  name: project_top
+  vendor: vendor
+  library: libdefault
+  version: '0.1'
+signals:
+  in:
+  - name: PORT_IN
+  - name: PORT_CLK
+  - name: PORT_RST
+  out:
+  - name: PORT_OUT_1
+  - name: PORT_OUT_0
+  - name: PORT_OUT_2
+  inout:
+  - name: z
+structure:
+  ips:
     ip_ibuf:
-      clk: PORT_CLK
-      rst: PORT_RST
-      a: PORT_IN
-      z: PORT_OUT_2
-
-external:
-  ports:
-    in:
-      - PORT_CLK
-      - PORT_RST
-      - PORT_IN
-    out:
-      - PORT_OUT_0
-      - PORT_OUT_1
-      - PORT_OUT_2
-    inout:
-      - [ip_iobuf, z]
+      file: repo[my_repo]:ibuf
+    ip_obuf:
+      file: repo[my_repo]:obuf
+    ip_iobuf:
+      file: repo[my_repo]:iobuf
+  connections:
+    ports:
+      ip_obuf:
+        clk: PORT_CLK
+        rst: PORT_RST
+        oe: PORT_CLK
+        a: PORT_IN
+        z: PORT_OUT_0
+      ip_iobuf:
+        clk: PORT_CLK
+        rst: PORT_RST
+        oe: PORT_CLK
+        a: PORT_IN
+        y: PORT_OUT_1
+        z: z
+      ip_ibuf:
+        clk: PORT_CLK
+        rst: PORT_RST
+        a: PORT_IN
+        z: PORT_OUT_2
+    interfaces: {}

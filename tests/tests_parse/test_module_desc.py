@@ -11,19 +11,43 @@ import yaml
 from deepdiff import DeepDiff
 from marshmallow import ValidationError
 
-from topwrap.backend.yaml.common.ip_core_schema import (
-    IPCoreDescription,
-    IPCoreInterface,
-    IPCoreIntfPorts,
-    IPCorePorts,
+from topwrap.backend.yaml.common.module_schema import (
+    ModuleDescription,
+    ModuleInterface,
+    ModuleInterfacePorts,
+    ModulePorts,
 )
 from topwrap.backend.yaml.common.types import ComplexParameter
 from topwrap.model.interface import InterfaceMode
-from topwrap.model.misc import Identifier
+from topwrap.model.misc import Identifier, Implementation
 from topwrap.util import get_config
 
 
-class TestIPCoreDescription:
+@pytest.mark.parametrize(
+    "reference",
+    [
+        "antmicro.com:topwrap-interfaces:axi4stream",
+        "antmicro.com:topwrap-interfaces:axi4stream:0.1",
+        {"vendor": "antmicro.com", "library": "topwrap-interfaces", "name": "axi4stream"},
+    ],
+)
+def test_interface_type_reference(reference):
+    document = {"type": reference, "mode": "subordinate"}
+    interface = ModuleInterface.from_dict(document)
+    assert interface.type == Identifier(
+        vendor="antmicro.com", library="topwrap-interfaces", name="axi4stream"
+    )
+    assert document["type"] == reference
+    assert ModuleInterface.from_yaml(interface.to_yaml()) == interface
+
+
+@pytest.mark.parametrize("reference", ["axi4stream", "antmicro.com::axi4stream", "a:b:c:d:e"])
+def test_invalid_interface_type_reference(reference):
+    with pytest.raises(ValidationError, match="Expected vendor:library:name"):
+        ModuleInterface.from_dict({"type": reference, "mode": "subordinate"})
+
+
+class TestModuleDescription:
     @pytest.fixture
     def invalid_interface_type_core(self):
         return yaml.safe_load(
@@ -36,7 +60,7 @@ id:
 interfaces:
     intf1:
         mode: INVALID
-        type: IDONTEXIST"""
+        type: {name: IDONTEXIST}"""
         )
 
     @pytest.fixture
@@ -98,12 +122,12 @@ interfaces:
             return yaml.safe_load(f)
 
     @pytest.fixture
-    def expected_output(self) -> IPCoreDescription:
-        return IPCoreDescription.load(Path("tests/data/data_parse/axi_axil_adapter.yaml"))
+    def expected_output(self) -> ModuleDescription:
+        return ModuleDescription.load(Path("tests/data/data_parse/axi_axil_adapter.yaml"))
 
     @pytest.fixture
-    def clog2_expected_output(self) -> IPCoreDescription:
-        return IPCoreDescription.load(Path("tests/data/data_parse/clog2_core.yaml"))
+    def clog2_expected_output(self) -> ModuleDescription:
+        return ModuleDescription.load(Path("tests/data/data_parse/clog2_core.yaml"))
 
     @pytest.fixture
     def force_compliance(self):
@@ -113,9 +137,9 @@ interfaces:
 
     def test_invalid_interface_type(self, invalid_interface_type_core):
         with pytest.raises(
-            ValidationError, match="'Invalid interface type: IDONTEXIST'"
+            ValidationError, match="'Invalid interface type: {name: IDONTEXIST}'"
         ) and pytest.raises(ValidationError, match="'Must be one of: manager,"):
-            IPCoreDescription.from_dict(invalid_interface_type_core)
+            ModuleDescription.from_dict(invalid_interface_type_core)
 
     def test_invalid_interface_compliance(
         self, invalid_interface_compliance_core, force_compliance
@@ -129,15 +153,15 @@ interfaces:
             match='Unknown out port "tbubu", not present in interface '
             '"antmicro.com_topwrap-interfaces_axi4stream_0.1"',
         ):
-            IPCoreDescription.from_dict(invalid_interface_compliance_core)
+            ModuleDescription.from_dict(invalid_interface_compliance_core)
 
     def test_optional_signal_missing_compliance(
         self, optional_missing_interface_compliance_core, force_compliance
     ):
-        IPCoreDescription.from_dict(optional_missing_interface_compliance_core)
+        ModuleDescription.from_dict(optional_missing_interface_compliance_core)
 
     def test_interface_compliance_off(self, invalid_interface_compliance_core):
-        IPCoreDescription.from_dict(invalid_interface_compliance_core)
+        ModuleDescription.from_dict(invalid_interface_compliance_core)
 
     def test_example_ip_cores_are_interface_compliant(self, force_compliance):
         """The real, non-synthetic IP cores shipped with the examples must
@@ -151,12 +175,12 @@ interfaces:
             "examples/hdmi/cores/axis_async_fifo.yaml",
             "examples/hdmi/cores/axis_dwidth_converter.yaml",
         ):
-            IPCoreDescription.load(Path(path))
+            ModuleDescription.load(Path(path))
 
-    def test_save(self, expected_output: IPCoreDescription):
+    def test_save(self, expected_output: ModuleDescription):
         with tempfile.NamedTemporaryFile(suffix=".yaml") as f:
             expected_output.save(Path(f.name))
-            loaded = IPCoreDescription.load(Path(f.name))
+            loaded = ModuleDescription.load(Path(f.name))
             assert DeepDiff(expected_output, loaded) == {}
 
     def test_invalid_syntax(self, completely_invalid_core):
@@ -272,16 +296,17 @@ interfaces:
             return norm
 
         try:
-            IPCoreDescription.from_dict(completely_invalid_core)
+            ModuleDescription.from_dict(completely_invalid_core)
         except ValidationError as e:
             assert DeepDiff(deep_normalize(e), deep_normalize(EXPECTED)) == {}
 
     def test_valid_syntax(self, completely_valid_core, force_compliance):
-        ip: IPCoreDescription = IPCoreDescription.from_dict(completely_valid_core)
+        ip: ModuleDescription = ModuleDescription.from_dict(completely_valid_core)
 
-        assert ip == IPCoreDescription(
+        assert ip == ModuleDescription(
             id=Identifier(name="correct_core"),
-            signals=IPCorePorts(
+            implementation=Implementation.EXTERNAL,
+            signals=ModulePorts(
                 input=[
                     "clk",
                     "rst",
@@ -299,10 +324,10 @@ interfaces:
                 "p4": ComplexParameter(width=4, value="p2"),
             },
             interfaces={
-                "intf1": IPCoreInterface(
+                "intf1": ModuleInterface(
                     type=Identifier(name="wishbone"),
                     mode=InterfaceMode.MANAGER,
-                    signals=IPCoreIntfPorts(
+                    signals=ModuleInterfacePorts(
                         input={"ack": ("ack", 2, 0), "dat_r": ("dat_r", 31, 0)},
                         output={
                             "cyc": "cyc",

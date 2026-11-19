@@ -9,13 +9,15 @@ import pytest
 import yaml
 
 from topwrap import library
-from topwrap.backend.yaml.backend import DesignDescriptionBackend
-from topwrap.config import _resolve_library_uris
-from topwrap.frontend.yaml.design import (
-    DesignDescriptionFrontend,
-    DesignDescriptionFrontendException,
+from topwrap.backend.yaml.backend import ModuleDescriptionBackend
+from topwrap.backend.yaml.common.module_schema import (
+    ModuleDescription,
+    ModuleDescriptionFrontendException,
 )
-from topwrap.frontend.yaml.design_schema import DesignDescription
+from topwrap.config import _resolve_library_uris
+from topwrap.frontend.yaml.module import (
+    ModuleDescriptionFrontend,
+)
 from topwrap.library import (
     _INDEX_CACHE,
     TOPWRAP_INTERFACE_FILE_TYPE,
@@ -35,6 +37,7 @@ from topwrap.library import (
     list_libraries,
     module_index,
 )
+from topwrap.model.module import Implementation
 from topwrap.plugin.pipeline import BuildPipeline
 from topwrap.util import get_config
 
@@ -46,6 +49,7 @@ id:
   vendor: example.com
   library: demo
   name: {name}
+implementation: external
 signals:
   in:
     - {{name: clk}}
@@ -241,10 +245,15 @@ class TestIdentify:
         path.write_text(yaml.safe_dump({"id": {"vendor": "a.com", "library": "l", "name": "n"}}))
         assert _identify(path) == "a.com:l:n:0.1"
 
-    def test_string_id_is_kept(self, tmp_path: Path):
+    def test_string_id_is_used_as_a_vlnv(self, tmp_path: Path):
         path = tmp_path / "iface.yaml"
         path.write_text(yaml.safe_dump({"id": "a.com:l:n:2.0"}))
         assert _identify(path) == "a.com:l:n:2.0"
+
+    def test_invalid_id_falls_back_to_file_name(self, tmp_path: Path):
+        path = tmp_path / "iface.yaml"
+        path.write_text(yaml.safe_dump({"id": "a.com:l:n"}))
+        assert _identify(path) == "iface.yaml"
 
     def test_unreadable_file_falls_back_to_its_name(self, tmp_path: Path):
         path = tmp_path / "broken.yaml"
@@ -304,11 +313,63 @@ class TestDesignDeclaredLibraries:
 
         declared = tmp_path / "declared.yaml"
         declared.write_text(
-            "config: {libraries: {demo: ./cores}}\nips: {instance: {core: scoped_core}}\n"
+            """
+id:
+  name: top
+config:
+  libraries:
+    demo: ./cores
+structure:
+  ips:
+    instance:
+      core: scoped_core
+"""
         )
         undeclared = tmp_path / "undeclared.yaml"
-        undeclared.write_text("ips: {instance: {core: scoped_core}}\n")
+        undeclared.write_text("""
+id:
+  name: top
+structure:
+  ips:
+    instance:
+      core: scoped_core
+""")
         return declared, undeclared
+
+    def test_inline_module_declares_libraries(
+        self, scoped_library_designs: tuple[Path, Path], isolated_libraries: None
+    ):
+        declared, _ = scoped_library_designs
+        buses = Path(__file__).parent / "data" / "data_ir" / "interface_parameters"
+        inline = declared.with_name("inline.yaml")
+        inline.write_text(f"""
+id:
+  name: top
+structure:
+  ips:
+    wrapper:
+      module:
+        id:
+          name: wrapper
+        config:
+          libraries:
+            demo: ./cores
+            buses: {buses}
+        interfaces:
+          bus:
+            type: vendor:libdefault:test_bus
+            mode: subordinate
+            signals:
+              in:
+                data: null
+        structure:
+          ips:
+            instance:
+              core: scoped_core
+""")
+        [wrapper] = ModuleDescriptionFrontend().parse_file(inline).components
+        assert wrapper.module.components[0].module.id.name == "scoped_core"
+        assert wrapper.module.interfaces[0].definition.id.name == "test_bus"
 
     def test_relative_path_resolves_against_the_design_file(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -320,14 +381,16 @@ class TestDesignDeclaredLibraries:
         (cores / "demo_fifo.core").write_text(_minimal_core_file("example.com:demo:demo_fifo"))
         design = tmp_path / "project.yaml"
         design.write_text(
-            r"""
-name: cfg_lib_demo
+            """
+id:
+  name: cfg_lib_demo
 config:
   libraries:
     demo_cores: ./cores
-ips:
-  fifo:
-    core: demo_fifo
+structure:
+  ips:
+    fifo:
+      core: demo_fifo
 """
         )
 
@@ -336,7 +399,7 @@ ips:
         elsewhere.mkdir()
         monkeypatch.chdir(elsewhere)
 
-        des, _ = DesignDescriptionFrontend().parse_file(design)
+        des = ModuleDescriptionFrontend().parse_file(design)
         assert [c.name for c in des.components] == ["fifo"]
 
     def test_library_does_not_leak_to_a_later_parse(
@@ -344,9 +407,9 @@ ips:
     ):
         declared, undeclared = scoped_library_designs
 
-        DesignDescriptionFrontend().parse_file(declared)
-        with pytest.raises(DesignDescriptionFrontendException, match="no module matches"):
-            DesignDescriptionFrontend().parse_file(undeclared)
+        ModuleDescriptionFrontend().parse_file(declared)
+        with pytest.raises(ModuleDescriptionFrontendException, match="no module matches"):
+            ModuleDescriptionFrontend().parse_file(undeclared)
 
     def test_library_does_not_leak_from_pipeline_preparation(
         self, scoped_library_designs: tuple[Path, Path], isolated_libraries: None
@@ -357,30 +420,104 @@ ips:
         BuildPipeline.yaml_sv_pipeline().prepare_files([], declared)
         assert get_config().libraries == original_libraries
 
-        with pytest.raises(DesignDescriptionFrontendException, match="no module matches"):
+        with pytest.raises(ModuleDescriptionFrontendException, match="no module matches"):
             BuildPipeline.yaml_sv_pipeline().prepare_files([], undeclared)
 
 
 class TestCoreAndFileAreMutuallyExclusive:
     def test_neither_set_is_rejected(self):
-        with pytest.raises(Exception, match="exactly one of 'file', 'core' or 'generate'"):
-            DesignDescription.from_yaml(
-                r"""
-ips:
-  x: {}
+        with pytest.raises(
+            Exception, match="exactly one of 'file', 'core', 'module' or 'generate'"
+        ):
+            ModuleDescription.from_yaml(
+                """
+id:
+  name: top
+structure:
+  ips:
+    x: {}
 """
             )
 
     def test_both_set_is_rejected(self):
-        with pytest.raises(Exception, match="exactly one of 'file', 'core' or 'generate'"):
-            DesignDescription.from_yaml(
-                r"""
-ips:
-  x:
-    file: foo.yaml
-    core: bar
+        with pytest.raises(
+            Exception, match="exactly one of 'file', 'core', 'module' or 'generate'"
+        ):
+            ModuleDescription.from_yaml(
+                """
+id:
+  name: top
+structure:
+  ips:
+    x:
+      file: foo.yaml
+      core: bar
 """
             )
+
+
+class TestLibraryDesign:
+    """Library modules may contain internal structure."""
+
+    @pytest.fixture
+    def cores(self, tmp_path: Path, isolated_libraries: None) -> Path:
+        cores = tmp_path / "cores"
+        cores.mkdir()
+        (cores / "module.yaml").write_text(_minimal_module_yaml("leaf"))
+        (cores / "leaf.core").write_text(_minimal_core_file("example.com:demo:leaf"))
+        (cores / "sub.yaml").write_text(
+            """
+id:
+  name: sub
+  vendor: example.com
+  library: demo
+structure:
+  ips:
+    l:
+      core: leaf
+"""
+        )
+        (cores / "sub.core").write_text(
+            _minimal_core_file("example.com:demo:sub").replace("module.yaml", "sub.yaml")
+        )
+        return cores
+
+    def _top(self, cores: Path, ips: str) -> Path:
+        design = cores.parent / "top.yaml"
+        design.write_text(f"""
+id:
+  name: top
+config:
+  libraries:
+    demo: ./cores
+structure:
+  ips: {ips}
+""")
+        return design
+
+    def test_identified_by_its_name(self, cores: Path):
+        assert _identify(cores / "sub.yaml") == "example.com:demo:sub:0.1"
+
+    def test_core_and_file_references_share_one_module(self, cores: Path):
+        design = self._top(
+            cores,
+            "{a: {core: 'example.com:demo:sub'}, b: {core: sub}, c: {file: cores/sub.yaml}}",
+        )
+        top = ModuleDescriptionFrontend().parse_file(design)
+
+        a, b, c = (comp.module for comp in top.components)
+        assert a is b is c
+        assert a.implementation is Implementation.GENERATED
+        assert [comp.name for comp in a.components] == ["l"]
+
+    def test_build_with_partial_core_name(self, cores: Path):
+        pipeline = BuildPipeline.yaml_sv_pipeline()
+        pipeline.prepare_files([], self._top(cores, "{a: {core: sub}, b: {core: sub}}"))
+        pipeline.process()
+
+        assert pipeline.ctx.top_module is not None
+        a, b = (comp.module for comp in pipeline.ctx.top_module.components)
+        assert a is b
 
 
 class TestCoreReferenceRoundTrip:
@@ -409,16 +546,18 @@ class TestCoreReferenceRoundTrip:
         get_config().libraries["demo"] = str(cores)
         library.clear_index_cache()
 
-        design, _ = DesignDescriptionFrontend().parse_str(
-            r"""
-name: rt
-ips:
-  adapter:
-    core: adapter_ip
+        design = ModuleDescriptionFrontend().parse_str(
+            """
+id:
+  name: rt
+structure:
+  ips:
+    adapter:
+      core: adapter_ip
 """
         )
-        backend = DesignDescriptionBackend()
-        content = next(backend.serialize(backend.represent(design.parent))).content
+        backend = ModuleDescriptionBackend()
+        content = next(backend.serialize(backend.represent(design))).content
 
         assert "core: example.com:demo:adapter_ip:0.1" in content
         assert "file:" not in content
@@ -428,17 +567,19 @@ ips:
         module.write_text(_minimal_module_yaml("outside_fifo"))
         design = tmp_path / "project.yaml"
         design.write_text(
-            rf"""
-name: rt
-ips:
-  fifo:
-    file: {module}
+            f"""
+id:
+  name: rt
+structure:
+  ips:
+    fifo:
+      file: {module}
 """
         )
 
-        des, _ = DesignDescriptionFrontend().parse_file(design)
-        backend = DesignDescriptionBackend()
-        content = next(backend.serialize(backend.represent(des.parent))).content
+        des = ModuleDescriptionFrontend().parse_file(design)
+        backend = ModuleDescriptionBackend()
+        content = next(backend.serialize(backend.represent(des))).content
 
         assert "core:" not in content
         assert "outside.yaml" in content

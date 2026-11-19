@@ -1,33 +1,38 @@
 # Copyright (c) 2025-2026 Antmicro <www.antmicro.com>
 # SPDX-License-Identifier: Apache-2.0
 
+import re
 from itertools import product
 from pathlib import Path
 from typing import Callable, Optional, Union
 
 import marshmallow
 import pytest
+import yaml
 from simpleeval import simple_eval
 
 from examples.ir_examples.modules import ALL_MODULES, lfsr_gen
 from topwrap.backend.kpm.common import Positions
+from topwrap.backend.sv.backend import SystemVerilogBackend
+from topwrap.backend.yaml.backend import ModuleDescriptionBackend
 from topwrap.backend.yaml.common.interface_schema import InterfaceDefinitionDescription
-from topwrap.backend.yaml.common.ip_core_schema import (
-    IPCoreDescriptionFrontendException,
+from topwrap.backend.yaml.common.module_schema import (
     param_to_ir_param,
 )
 from topwrap.backend.yaml.common.types import ComplexParameter
-from topwrap.frontend.yaml.design import DesignDescriptionFrontend, DesignPositionsFrontend
 from topwrap.frontend.yaml.frontend import YamlFrontend
 from topwrap.frontend.yaml.interface import InterfaceDefinitionDescriptionFrontend
-from topwrap.frontend.yaml.ip_core import IPCoreDescriptionFrontend
+from topwrap.frontend.yaml.module import (
+    ModuleDescriptionFrontend,
+    ModuleDescriptionFrontendException,
+)
+from topwrap.frontend.yaml.positions import ModulePositionsFrontend
 from topwrap.interconnects.wishbone_rr import WishboneRRParams
 from topwrap.model.connections import PortDirection, ReferencedPort
-from topwrap.model.design import Design
 from topwrap.model.hdl_types import Bit, Bits, BitStruct, Dimensions, LogicArray
-from topwrap.model.interface import InterfaceMode, InterfaceSignalConfiguration
+from topwrap.model.interface import InterfaceDefinition, InterfaceMode, InterfaceSignalConfiguration
 from topwrap.model.misc import ElaboratableValue, Identifier
-from topwrap.model.module import Module
+from topwrap.model.module import Implementation, Module
 from topwrap.plugin.base import IPGeneratorNotFoundException, IPGeneratorOptionsException
 from topwrap.repo.user_repo import InterfaceDefinitionResource
 from topwrap.resource_field import (
@@ -44,7 +49,7 @@ from .test_ir_examples import TestIrExamples
 
 
 def _mkconn(
-    des: Design,
+    des: Module,
     i1n: Optional[str],
     p1n: str,
     i2n: Optional[Union[str, ElaboratableValue]],
@@ -53,60 +58,81 @@ def _mkconn(
     const = isinstance(i2n, ElaboratableValue)
     i1 = None if i1n is None else des.components.find_by_name(i1n)
     i2 = None if i2n is None else des.components.find_by_name(i2n) if not const else i2n
-    p1 = des.parent.ports.find_by_name(p1n) if i1 is None else i1.module.ports.find_by_name(p1n)
-    p2 = (
-        des.parent.ports.find_by_name(p2n)
-        if i2 is None or const
-        else i2.module.ports.find_by_name(p2n)
-    )
+    p1 = des.ports.find_by_name(p1n) if i1 is None else i1.module.ports.find_by_name(p1n)
+    p2 = des.ports.find_by_name(p2n) if i2 is None or const else i2.module.ports.find_by_name(p2n)
     return (
         ReferencedPort(instance=i1, io=p1),
         ReferencedPort(instance=i2, io=p2) if not const else i2,
     )
 
 
-class TestDesignDescriptionFrontend:
+class TestStructuredModuleFrontend:
+    def test_external_files_with_same_id_are_rejected(self, tmp_path: Path):
+        for name in ("a", "b"):
+            (tmp_path / f"{name}.yaml").write_text(
+                f"id: example.org:test:shared:1.0\nimplementation: external\n"
+                f"signals: {{in: [{name}]}}\n"
+            )
+        (tmp_path / "top.yaml").write_text("""
+id: example.org:test:top:1.0
+structure:
+  ips:
+    a: {file: a.yaml}
+    b: {file: b.yaml}
+""")
+        with pytest.raises(ModuleDescriptionFrontendException, match="named 'shared'"):
+            ModuleDescriptionFrontend().parse_file(tmp_path / "top.yaml")
+
+    @pytest.mark.parametrize("from_file", [False, True])
+    def test_supplied_interfaces_resolve_in_nested_modules(self, tmp_path, from_file):
+        definition = InterfaceDefinition(id=Identifier.parse_vlnv("example.org:review:bus:1.0"))
+        source = """
+id: example.org:review:top:1.0
+structure:
+  ips:
+    child:
+      module:
+        id: example.org:review:child:1.0
+        interfaces:
+          bus: {type: example.org:review:bus:1.0, mode: subordinate}
+"""
+        frontend = YamlFrontend(interfaces=[definition])
+        if from_file:
+            path = tmp_path / "top.yaml"
+            path.write_text(source)
+            [module] = frontend.parse_files([path]).modules
+        else:
+            [module] = frontend.parse_str([source]).modules
+        assert module.components[0].module.interfaces[0].definition is definition
+
     def test_interface_parameters_on_interconnect_external(self, interface_parameter_data: Path):
-        design, _ = DesignDescriptionFrontend().parse_file(
+        design = ModuleDescriptionFrontend().parse_file(
             interface_parameter_data / "interconnect.yaml"
         )
-        external = design.parent.interfaces.find_by_name_or_error("bus")
+        external = design.interfaces.find_by_name_or_error("bus")
         external.flatten()
 
-        assert design.parent.ports.find_by_name_or_error("bus_data").type.size.elaborate() == 32
+        assert design.ports.find_by_name_or_error("bus_data").type.size.elaborate() == 32
 
     @pytest.mark.parametrize(
-        ["design", "validator", "pass_all_modules"],
+        ["design", "validator"],
         [
-            (Path("examples/ir_examples/simple/design.yaml"), TestIrExamples.ir_simple, True),
-            (Path("examples/ir_examples/interface/design.yaml"), TestIrExamples.ir_interface, True),
-            (
-                Path("examples/ir_examples/hierarchical/design.yaml"),
-                TestIrExamples.ir_hierarchy,
-                False,
-            ),
-            (
-                Path("examples/ir_examples/interconnect/design.yaml"),
-                TestIrExamples.ir_interconnect,
-                True,
-            ),
-            (Path("examples/ir_examples/inverted/design.yaml"), TestIrExamples.ir_inverted, True),
-            (Path("examples/ir_examples/clocks/design.yaml"), TestIrExamples.ir_clocks, True),
+            (Path("examples/ir_examples/simple/design.yaml"), TestIrExamples.ir_simple),
+            (Path("examples/ir_examples/interface/design.yaml"), TestIrExamples.ir_interface),
+            (Path("examples/ir_examples/hierarchical/design.yaml"), TestIrExamples.ir_hierarchy),
+            (Path("examples/ir_examples/interconnect/design.yaml"), TestIrExamples.ir_interconnect),
+            (Path("examples/ir_examples/inverted/design.yaml"), TestIrExamples.ir_inverted),
+            (Path("examples/ir_examples/clocks/design.yaml"), TestIrExamples.ir_clocks),
         ],
     )
-    def test_ir(self, design: Path, validator: Callable[[Module], None], pass_all_modules: bool):
-        if pass_all_modules:
-            design_ir, _ = DesignDescriptionFrontend(ALL_MODULES).parse_file(design)
-        else:
-            design_ir, _ = DesignDescriptionFrontend().parse_file(design)
+    def test_ir(self, design: Path, validator: Callable[[Module], None]):
+        design_ir = ModuleDescriptionFrontend(ALL_MODULES).parse_file(design)
         design_ir.update_interconnects_from_memory_maps()
-        validator(design_ir.parent)
+        validator(design_ir)
 
     def test_complex_yaml(self):
-        front = DesignDescriptionFrontend()
-        des, _ = front.parse_file(
-            Path("tests/data/data_kpm/conversions/complex/project_complex.yaml")
-        )
+        front = ModuleDescriptionFrontend()
+        des = front.parse_file(Path("tests/data/data_kpm/conversions/complex/project_complex.yaml"))
         des.update_interconnects_from_memory_maps()
 
         comps = ("s1_mod_3", "s1_mod_3_2", "s1_mod_3_3", "s2_mod_1", "s2_mod_2", "SUB")
@@ -114,10 +140,10 @@ class TestDesignDescriptionFrontend:
         for comp in comps:
             assert des.components.find_by_name(comp) is not None
 
-        assert des.parent.id.name == "top"
-        assert len(des.parent.interfaces) == 0
-        assert len(des.parent.parameters) == 0
-        assert len(des.parent.ports) == 5
+        assert des.id.name == "top"
+        assert len(des.interfaces) == 0
+        assert len(des.parameters) == 0
+        assert len(des.ports) == 5
 
         ports = [
             (PortDirection.IN, "c_unt_in"),
@@ -128,7 +154,7 @@ class TestDesignDescriptionFrontend:
         ]
 
         for dir, name in ports:
-            p = des.parent.ports.find_by_name(name)
+            p = des.ports.find_by_name(name)
             assert p is not None and p.direction == dir
 
         params = [("s1_mod_3", 12), ("s1_mod_3_2", 11), ("s1_mod_3_3", 13)]
@@ -151,7 +177,7 @@ class TestDesignDescriptionFrontend:
         for src, trg in conns:
             assert [*des.connections_with(src)] == [trg]
 
-        hier = des.components.find_by_name("SUB").module.design
+        hier = des.components.find_by_name("SUB").module
         assert hier is not None
 
         comps = ("SUB", "BETWEEN", "SUBEMPTY", "s1_mod_2", "s1_mod_2_2")
@@ -169,7 +195,7 @@ class TestDesignDescriptionFrontend:
         for src, trg in conns:
             assert [*hier.connections_with(src)] == [trg]
 
-        betw = hier.components.find_by_name("BETWEEN").module.design
+        betw = hier.components.find_by_name("BETWEEN").module
 
         assert betw is not None
         assert len(betw.components) == 1
@@ -183,10 +209,12 @@ class TestDesignDescriptionFrontend:
         for src, trg in conns:
             assert [*betw.connections_with(src)] == [trg]
 
-        assert (e := hier.components.find_by_name("SUBEMPTY").module.design) is not None
+        e = hier.components.find_by_name("SUBEMPTY").module
+        assert e.implementation is Implementation.GENERATED
         assert e.components.find_by_name("SUBEMPTY") is not None
 
-        assert (sub2 := hier.components.find_by_name("SUB").module.design) is not None
+        sub2 = hier.components.find_by_name("SUB").module
+        assert sub2.implementation is Implementation.GENERATED
 
         conns = [
             _mkconn(sub2, "s1_mod_3_2", "cs_s1_mint_in_2", None, "cs_s1_mint_in_2"),
@@ -196,24 +224,32 @@ class TestDesignDescriptionFrontend:
 
     def test_prefers_preloaded(self):
         des = Path("examples/ir_examples/simple/design.yaml")
-        preloaded, _ = DesignDescriptionFrontend([lfsr_gen]).parse_file(des)
-        fresh, _ = DesignDescriptionFrontend().parse_file(des)
+        preloaded = ModuleDescriptionFrontend([lfsr_gen]).parse_file(des)
+        fresh = ModuleDescriptionFrontend().parse_file(des)
 
         assert preloaded.components.find_by_name("gen1").module is lfsr_gen
         assert fresh.components.find_by_name("gen1").module is not lfsr_gen
 
     def test_generate(self):
-        design = "ips:\n  gen1:\n    generate:\n      provider: lfsr\n      options: {seed: 1}\n"
+        design = """
+id: {name: top}
+structure:
+  ips:
+    gen1:
+      generate:
+        provider: lfsr
+        options: {seed: 1}
+"""
         calls = []
         gens = {"lfsr": lambda name, opts, base: calls.append((name, opts, base)) or lfsr_gen}
 
-        des, _ = DesignDescriptionFrontend(ip_generators=gens).parse_str(design)
+        des = ModuleDescriptionFrontend(ip_generators=gens).parse_str(design)
 
         assert des.components.find_by_name_or_error("gen1").module is lfsr_gen
         assert calls == [("gen1", {"seed": 1}, Path())]
 
         with pytest.raises(IPGeneratorNotFoundException, match="generator 'lfsr'"):
-            DesignDescriptionFrontend().parse_str(design)
+            ModuleDescriptionFrontend().parse_str(design)
 
         def bad_options(name, opts, base):
             raise IPGeneratorOptionsException("bad seed")
@@ -221,20 +257,203 @@ class TestDesignDescriptionFrontend:
         with pytest.raises(
             IPGeneratorOptionsException, match="IP 'gen1' .provider 'lfsr'.: bad seed"
         ):
-            DesignDescriptionFrontend(ip_generators={"lfsr": bad_options}).parse_str(design)
+            ModuleDescriptionFrontend(ip_generators={"lfsr": bad_options}).parse_str(design)
+
+    @pytest.mark.parametrize("inline", [False, True])
+    def test_generator_in_nested_module(self, tmp_path: Path, inline: bool):
+        child = {
+            "id": {"name": "child"},
+            "structure": {"ips": {"gen1": {"generate": {"provider": "lfsr"}}}},
+        }
+        if inline:
+            instance = {"module": child}
+            base = tmp_path
+        else:
+            base = tmp_path / "nested"
+            base.mkdir()
+            (base / "child.yaml").write_text(yaml.safe_dump(child))
+            instance = {"file": "nested/child.yaml"}
+        source = tmp_path / "top.yaml"
+        source.write_text(
+            yaml.safe_dump({"id": {"name": "top"}, "structure": {"ips": {"u": instance}}})
+        )
+        calls = []
+        generators = {"lfsr": lambda name, opts, base: calls.append((name, opts, base)) or lfsr_gen}
+        top = YamlFrontend(ip_generators=generators).parse_files([source]).modules[0]
+        nested = top.components.find_by_name_or_error("u").module
+        assert nested.components.find_by_name_or_error("gen1").module is lfsr_gen
+        assert calls == [("gen1", {}, base)]
+
+    def test_design_file_as_ip(self, tmp_path: Path):
+        sub = Path("examples/ir_examples/simple/design.yaml").resolve()
+        top_path = tmp_path / "top.yaml"
+        top_path.write_text(f"""
+id:
+  name: top
+structure:
+  ips:
+    a:
+      file: {sub}
+    b:
+      file: {sub}
+""")
+
+        top = ModuleDescriptionFrontend().parse_file(top_path)
+
+        a = top.components.find_by_name_or_error("a").module
+        b = top.components.find_by_name_or_error("b").module
+        assert a is b
+        assert a.implementation is Implementation.GENERATED
+        assert {c.name for c in a.components} == {"2mux", "gen1", "gen2"}
+
+        [sv] = SystemVerilogBackend(desc_comms=False).serialize(
+            SystemVerilogBackend(desc_comms=False).represent(top), combine=True
+        )
+        assert sv.content.count("module simp_top") == 1
+        assert len(re.findall(r"^\s*simp_top\b", sv.content, re.M)) == 2
+
+        out = ModuleDescriptionBackend().represent(top).description
+        assert all(ip.module is None for ip in out.structure.ips.values())
+        assert {
+            n: ip.path.resolve() for n, ip in out.structure.ips.items() if ip.file is not None
+        } == {"a": sub, "b": sub}
+
+    def test_design_file_instantiates_itself(self, tmp_path: Path):
+        top_path = tmp_path / "top.yaml"
+        top_path.write_text(f"""
+id:
+  name: top
+structure:
+  ips:
+    me:
+      file: {top_path}
+""")
+
+        with pytest.raises(ModuleDescriptionFrontendException, match="instantiated recursively"):
+            ModuleDescriptionFrontend().parse_file(top_path)
+
+    def test_design_file_cycle_names_the_repeated_design(self, tmp_path: Path):
+        c1, c2 = tmp_path / "c1.yaml", tmp_path / "c2.yaml"
+        c1.write_text(f"""
+id:
+  name: c1
+structure:
+  ips:
+    x:
+      file: {c2}
+""")
+        c2.write_text(f"""
+id:
+  name: c2
+structure:
+  ips:
+    x:
+      file: {c1}
+""")
+
+        with pytest.raises(ModuleDescriptionFrontendException, match=r"c1\.yaml' is instantiated"):
+            ModuleDescriptionFrontend().parse_file(c1)
+
+    def test_design_file_named_like_top(self, tmp_path: Path):
+        lfsr = Path("examples/ir_examples/simple/ips/lfsr_gen.yaml").resolve()
+        sub = tmp_path / "sub.yaml"
+        sub.write_text(f"""
+id:
+  name: top
+structure:
+  ips:
+    g:
+      file: {lfsr}
+""")
+        top_path = tmp_path / "top.yaml"
+        top_path.write_text(f"""
+id:
+  name: top
+structure:
+  ips:
+    s:
+      file: {sub}
+""")
+
+        with pytest.raises(ModuleDescriptionFrontendException, match="named 'top'"):
+            ModuleDescriptionFrontend().parse_file(top_path)
+
+    def test_design_files_with_same_name(self, tmp_path: Path):
+        lfsr = Path("examples/ir_examples/simple/ips/lfsr_gen.yaml").resolve()
+        for sub in ("x", "y"):
+            (tmp_path / f"{sub}.yaml").write_text(f"""
+id:
+  name: dup
+structure:
+  ips:
+    g:
+      file: {lfsr}
+""")
+        top_path = tmp_path / "top.yaml"
+        top_path.write_text(
+            f"""
+id:
+  name: top
+structure:
+  ips:
+    x:
+      file: {tmp_path / "x.yaml"}
+    y:
+      file: {tmp_path / "y.yaml"}
+"""
+        )
+        with pytest.raises(ModuleDescriptionFrontendException, match="named 'dup'"):
+            ModuleDescriptionFrontend().parse_file(top_path)
+
+    def test_design_file_positions(self, tmp_path: Path):
+        lfsr = Path("examples/ir_examples/simple/ips/lfsr_gen.yaml").resolve()
+        (tmp_path / "sub_pos.yaml").write_text(
+            "modules:\n  - id: {name: sub}\n    components:\n      - {name: g, position: [1, 2]}\n"
+        )
+        (tmp_path / "sub.yaml").write_text(
+            f"""
+id:
+  name: sub
+positions: sub_pos.yaml
+structure:
+  ips:
+    g:
+      file: {lfsr}
+"""
+        )
+        top_path = tmp_path / "top.yaml"
+        top_path.write_text(f"""
+id:
+  name: top
+structure:
+  ips:
+    s:
+      file: {tmp_path / "sub.yaml"}
+""")
+
+        frontend = ModuleDescriptionFrontend()
+        frontend.parse_file(top_path)
+        positions = frontend.positions
+
+        assert positions[Identifier(name="sub")].components == {"g": (1, 2)}
 
     def test_extensions(self):
         des = """
-        name: design
-        extensions:
-            key0: 123
-            key1: text
-            key2: [1, 2, 3]
-            key3:
-                subkey1: 123
-        """
+id:
+  name: design
+extensions:
+  key0: 123
+  key1: text
+  key2:
+  - 1
+  - 2
+  - 3
+  key3:
+    subkey1: 123
+structure: {}
+"""
 
-        mod, _ = DesignDescriptionFrontend().parse_str(des)
+        mod = ModuleDescriptionFrontend().parse_str(des)
         exts = list(mod.extensions)
 
         assert len(exts) == 4
@@ -252,11 +471,14 @@ class TestDesignDescriptionFrontend:
 
     def test_config_field(self):
         no_config = """
-            name: top
-        """
+id:
+  name: top
+structure: {}
+"""
         sep = "\n                    "
         config_repo_template = """
-            name: top
+            id: {{name: top}}
+            structure: {{}}
             config:
                 {rep}
                 {fic}
@@ -277,10 +499,10 @@ class TestDesignDescriptionFrontend:
         ), "test_config_output does not cover all reference handlers"
 
         for fic, rep in product(force_interface_compliance, repositories):
-            front = DesignDescriptionFrontend()
+            front = ModuleDescriptionFrontend()
             if fic is None and not rep:
                 source_yaml = no_config
-                out, _ = front.parse_str(source_yaml)
+                out = front.parse_str(source_yaml)
                 assert out.config is None
             else:
                 repo_source = ""
@@ -298,7 +520,7 @@ class TestDesignDescriptionFrontend:
 
                 source_yaml = config_repo_template.format(fic=fic_source, rep=repo_source)
                 print(source_yaml)
-                out, _ = front.parse_str(source_yaml)
+                out = front.parse_str(source_yaml)
 
                 assert out.config is not None
                 assert out.config.force_interface_compliance == (False if fic is None else fic)
@@ -310,25 +532,37 @@ class TestDesignDescriptionFrontend:
 
     def test_multidimensional_top_level_ports(self):
         des = """
-        name: top
-        external:
-          ports:
-            in:
-              - name: in_arr
-                bound:
-                  - [1, 0]
-                  - [7, 0]
-                  - [3, 0]
-            out:
-              - name: out_vec
-                bound:
-                  - [15, 0]
-        """
+id:
+  name: top
+  vendor: vendor
+  library: libdefault
+  version: '0.1'
+signals:
+  in:
+  - name: in_arr
+    bound:
+    - - '1'
+      - '0'
+    - - '7'
+      - '0'
+    - - '3'
+      - '0'
+  out:
+  - name: out_vec
+    bound:
+    - '15'
+    - '0'
+structure:
+  ips: {}
+  connections:
+    ports: {}
+    interfaces: {}
+"""
 
-        mod, _ = DesignDescriptionFrontend().parse_str(des)
+        mod = ModuleDescriptionFrontend().parse_str(des)
 
-        in_arr = mod.parent.ports.find_by_name_or_error("in_arr")
-        out_vec = mod.parent.ports.find_by_name_or_error("out_vec")
+        in_arr = mod.ports.find_by_name_or_error("in_arr")
+        out_vec = mod.ports.find_by_name_or_error("out_vec")
 
         assert isinstance(in_arr.type, LogicArray)
         assert in_arr.type.dimensions == [
@@ -343,19 +577,27 @@ class TestDesignDescriptionFrontend:
 
     def test_memory_map_params(self):
         des = """
-        name: top
-        ips:
-            mem:
-                file: file:examples/ir_examples/interconnect/ips/mem.yaml
+id:
+  name: top
+  vendor: vendor
+  library: libdefault
+  version: '0.1'
+structure:
+  ips:
+    mem:
+      file: file:examples/ir_examples/interconnect/ips/mem.yaml
+  connections:
+    ports: {}
+    interfaces: {}
+  memory_maps:
+    mm:
+      mem:
+        address: 4096
+        params:
+          size: 4096
+"""
 
-        memory_maps:
-            mm:
-                mem:
-                    address: 0x1000
-                    size: 4096
-        """
-
-        design, _ = DesignDescriptionFrontend().parse_str(des)
+        design = ModuleDescriptionFrontend().parse_str(des)
         sub = design.memory_maps["mm"].map[0x1000]
 
         assert sub.ref_iface.instance.name == "mem"
@@ -364,43 +606,51 @@ class TestDesignDescriptionFrontend:
 
     def test_memory_map_explicit_params(self):
         des = """
-        name: top
-        ips:
-            mem:
-                file: file:examples/ir_examples/interconnect/ips/mem.yaml
+id:
+  name: top
+  vendor: vendor
+  library: libdefault
+  version: '0.1'
+structure:
+  ips:
+    mem:
+      file: file:examples/ir_examples/interconnect/ips/mem.yaml
+  connections:
+    ports: {}
+    interfaces: {}
+  memory_maps:
+    mm:
+      mem:
+        address: 4096
+        params:
+          foo: bar
+          size: 4096
+"""
 
-        memory_maps:
-            mm:
-                mem:
-                    address: 0x1000
-                    params:
-                        foo: bar
-                    size: 4096
-        """
-
-        design, _ = DesignDescriptionFrontend().parse_str(des)
+        design = ModuleDescriptionFrontend().parse_str(des)
         sub = design.memory_maps["mm"].map[0x1000]
 
         assert sub.parameters == {"foo": "bar", "size": 4096}
 
-    def test_bad_memory_map_duplicate_params(self):
+    def test_bad_memory_map_unknown_field(self):
         des = """
-        name: top
-        ips:
-            mem:
-                file: file:examples/ir_examples/interconnect/ips/mem.yaml
+id:
+  name: top
+structure:
+  ips:
+    mem:
+      file: file:examples/ir_examples/interconnect/ips/mem.yaml
+  memory_maps:
+    mm:
+      mem:
+        address: 4096
+        params:
+          size: 1
+        size: 4096
+"""
 
-        memory_maps:
-            mm:
-                mem:
-                    address: 0x1000
-                    params:
-                        size: 1
-                    size: 4096
-        """
-
-        with pytest.raises(marshmallow.ValidationError, match="duplicate keys"):
-            DesignDescriptionFrontend().parse_str(des)
+        with pytest.raises(marshmallow.ValidationError, match="Unknown field"):
+            ModuleDescriptionFrontend().parse_str(des)
 
     def test_duplicate_wishbone_features(self):
         params = {"data_width": 32, "addr_width": 32, "granularity": 8, "features": ["ERR", "ERR"]}
@@ -409,103 +659,72 @@ class TestDesignDescriptionFrontend:
 
     def test_multiple_inout_same_name(self):
         des = """
-        name: top
-
-        ips:
-            gpio0:
-                file: file:tests/data/data_yaml/ipcore/inout.yaml
-            gpio1:
-                file: file:tests/data/data_yaml/ipcore/inout.yaml
-            gpio2:
-                file: file:tests/data/data_yaml/ipcore/inout.yaml
-            gpio3:
-                file: file:tests/data/data_yaml/ipcore/inout.yaml
-            gpio4:
-                file: file:tests/data/data_yaml/ipcore/inout.yaml
-
-        external:
-            ports:
-                inout:
-                - [gpio0, gpio]
-                - [gpio1, gpio]
-                - [gpio2, gpio]
-                - [gpio3, gpio]
-                - [gpio4, gpio]
-        """
-        des, _ = DesignDescriptionFrontend().parse_str(des)
-        mod = des.parent
+id:
+  name: top
+  vendor: vendor
+  library: libdefault
+  version: '0.1'
+signals:
+  inout:
+  - name: gpio$4
+    bound:
+    - '7'
+    - '0'
+  - name: gpio$1
+    bound:
+    - '7'
+    - '0'
+  - name: gpio
+    bound:
+    - '7'
+    - '0'
+  - name: gpio$2
+    bound:
+    - '7'
+    - '0'
+  - name: gpio$3
+    bound:
+    - '7'
+    - '0'
+structure:
+  ips:
+    gpio0:
+      file: file:tests/data/data_yaml/ipcore/inout.yaml
+    gpio1:
+      file: file:tests/data/data_yaml/ipcore/inout.yaml
+    gpio2:
+      file: file:tests/data/data_yaml/ipcore/inout.yaml
+    gpio3:
+      file: file:tests/data/data_yaml/ipcore/inout.yaml
+    gpio4:
+      file: file:tests/data/data_yaml/ipcore/inout.yaml
+  connections:
+    ports:
+      gpio0:
+        gpio: gpio
+      gpio1:
+        gpio: gpio$1
+      gpio2:
+        gpio: gpio$2
+      gpio3:
+        gpio: gpio$3
+      gpio4:
+        gpio: gpio$4
+    interfaces: {}
+"""
+        des = ModuleDescriptionFrontend().parse_str(des)
+        mod = des
         assert len(mod.ports) == 5
-        assert mod.ports[0].name == "gpio"
-        assert mod.ports[1].name == "gpio$1"
-        assert mod.ports[2].name == "gpio$2"
-        assert mod.ports[3].name == "gpio$3"
-        assert mod.ports[4].name == "gpio$4"
 
-    def test_hierarchical_name_collision(self):
-        des = """
-        hierarchies:
-            SUB:
-                hierarchies:
-                    SUB:
-                        external:
-                            ports:
-                                in:
-                                - dummy1
-                external:
-                    ports:
-                        in:
-                        - dummy
-        external:
-            ports:
-                in:
-                - top_dummy
-        """
-
-        mod, _ = DesignDescriptionFrontend().parse_str(des)
-        assert len(mod.components) == 1
-        sub_comp = mod.components[0]
-        sub_des = sub_comp.module.design
-        assert sub_des is not None
-        assert len(sub_des.components) == 1
-        assert sub_comp.name == "SUB"
-        assert sub_comp.module.id.name == "SUB"
-        assert sub_comp.module.ports.find_by_name("dummy") is not None
-        sub0_comp = sub_des.components[0]
-        assert sub0_comp.name == "SUB"
-        assert sub0_comp.module.id.name == "SUB0"
-        assert sub0_comp.module.ports.find_by_name("dummy1") is not None
-
-    def test_hierarchy_names_are_stable_when_reusing_frontend(self):
-        source = "hierarchies: {SUB: {hierarchies: {SUB: {}}}}"
-        frontend = DesignDescriptionFrontend()
-        for _ in range(2):
-            design, _ = frontend.parse_str(source)
-            sub = design.components[0].module
-            assert sub.id.name == "SUB"
-            assert sub.design.components[0].module.id.name == "SUB0"
-
-    def test_hierarchy_preserves_child_identifier(self):
-        design, _ = DesignDescriptionFrontend().parse_str("""
-            vendor: parent_vendor
-            library: parent_library
-            version: '1.0'
-            hierarchies:
-              SUB:
-                vendor: child_vendor
-                library: child_library
-                version: '2.0'
-        """)
-        assert design.components[0].module.id == Identifier(
-            name="SUB", vendor="child_vendor", library="child_library", version="2.0"
-        )
+        assert {port.name for port in mod.ports} == {"gpio", "gpio$1", "gpio$2", "gpio$3", "gpio$4"}
 
 
-class TestIPCoreDescriptionFrontend:
+class TestModuleDescriptionFrontend:
     @pytest.mark.parametrize("signal", ["matrix", "{name: matrix}"])
     def test_interface_parameters_in_multidimensional_signal(
         self, interface_parameter_data: Path, signal
     ):
-        module = IPCoreDescriptionFrontend().parse_str(f"""
+        module = ModuleDescriptionFrontend().parse_str(f"""
             id: {{name: child}}
             parameters: {{DATA_WIDTH: 8, ROWS: 2}}
             interfaces:
@@ -528,7 +747,7 @@ class TestIPCoreDescriptionFrontend:
 
     @pytest.mark.parametrize("signal", ["data", "{name: data}"])
     def test_interface_parameters_in_signal_mappings(self, interface_parameter_data: Path, signal):
-        module = IPCoreDescriptionFrontend().parse_str(f"""
+        module = ModuleDescriptionFrontend().parse_str(f"""
             id: {{name: child}}
             interfaces:
               bus:
@@ -558,7 +777,7 @@ class TestIPCoreDescriptionFrontend:
               default: 4
         """
 
-        mod = IPCoreDescriptionFrontend().parse_str(ip)
+        mod = ModuleDescriptionFrontend().parse_str(ip)
         in_arr = mod.ports.find_by_name_or_error("in_arr")
 
         assert isinstance(in_arr.type, LogicArray)
@@ -571,7 +790,7 @@ class TestIPCoreDescriptionFrontend:
 
     def test_parse_on_mem_yaml(self):
         ip = Path("examples/ir_examples/interconnect/ips/mem.yaml")
-        mod = IPCoreDescriptionFrontend().parse_file(ip)
+        mod = ModuleDescriptionFrontend().parse_file(ip)
 
         assert mod.id.name == "memory_block"
 
@@ -607,7 +826,7 @@ class TestIPCoreDescriptionFrontend:
                 subkey1: 123
         """
 
-        mod = IPCoreDescriptionFrontend().parse_str(des)
+        mod = ModuleDescriptionFrontend().parse_str(des)
         exts = list(mod.extensions)
 
         assert len(exts) == 4
@@ -641,7 +860,7 @@ class TestIPCoreDescriptionFrontend:
             - ["bar", 7, 0]
         """
 
-        mod = IPCoreDescriptionFrontend().parse_str(ip)
+        mod = ModuleDescriptionFrontend().parse_str(ip)
 
         assert mod.id.name == "top"
 
@@ -674,8 +893,8 @@ class TestIPCoreDescriptionFrontend:
             clock: asdf
         """
 
-        with pytest.raises(IPCoreDescriptionFrontendException, match="use non-existent clock"):
-            IPCoreDescriptionFrontend().parse_str(ip)
+        with pytest.raises(ModuleDescriptionFrontendException, match="use non-existent clock"):
+            ModuleDescriptionFrontend().parse_str(ip)
 
     def test_bad_intf_reset(self):
         ip = """
@@ -693,8 +912,8 @@ class TestIPCoreDescriptionFrontend:
             reset: asdf
         """
 
-        with pytest.raises(IPCoreDescriptionFrontendException, match="use non-existent reset"):
-            IPCoreDescriptionFrontend().parse_str(ip)
+        with pytest.raises(ModuleDescriptionFrontendException, match="use non-existent reset"):
+            ModuleDescriptionFrontend().parse_str(ip)
 
     def test_typed_port(self):
         ip = """
@@ -712,7 +931,7 @@ class TestIPCoreDescriptionFrontend:
             - {name: foo, type: some_type}
         """
 
-        mod = IPCoreDescriptionFrontend().parse_str(ip)
+        mod = ModuleDescriptionFrontend().parse_str(ip)
         foo = mod.ports.find_by_name_or_error("foo")
         some_type = foo.type
 
@@ -739,8 +958,8 @@ class TestIPCoreDescriptionFrontend:
             - {name: foo, type: some_type}
         """
 
-        with pytest.raises(IPCoreDescriptionFrontendException, match="references unknown type"):
-            IPCoreDescriptionFrontend().parse_str(ip)
+        with pytest.raises(ModuleDescriptionFrontendException, match="references unknown type"):
+            ModuleDescriptionFrontend().parse_str(ip)
 
     def test_intf_signal_path(self):
         ip = """
@@ -769,7 +988,7 @@ class TestIPCoreDescriptionFrontend:
             - {name: wb_resp_port, type: wb_resp_t}
         """
 
-        mod = IPCoreDescriptionFrontend().parse_str(ip)
+        mod = ModuleDescriptionFrontend().parse_str(ip)
 
         wb_resp_port = mod.ports.find_by_name_or_error("wb_resp_port")
         type_outer = wb_resp_port.type
@@ -816,20 +1035,20 @@ class TestIPCoreDescriptionFrontend:
             - {name: wb_resp_port, type: wb_resp_t}
         """
 
-        with pytest.raises(ValueError, match="is not a member of struct"):
-            IPCoreDescriptionFrontend().parse_str(ip)
+        with pytest.raises(ModuleDescriptionFrontendException, match="is not a member of struct"):
+            ModuleDescriptionFrontend().parse_str(ip)
 
     def test_parse_vendor_field(self):
         vendor_name = "antmicro"
         YAML = f"""
-        name: test_design
-        vendor: {vendor_name}
-
-        external:
-            ports:
-                out:
-                    - PORT_OUT
-        """
+id:
+  name: test_design
+  vendor: {vendor_name}
+structure: {{}}
+signals:
+  out:
+  - PORT_OUT
+"""
 
         frontend = YamlFrontend()
         res = frontend.parse_str([YAML]).modules[0]
@@ -838,14 +1057,14 @@ class TestIPCoreDescriptionFrontend:
     def test_parse_library_field(self):
         library_name = "default"
         YAML = f"""
-        name: test_design
-        library: {library_name}
-
-        external:
-            ports:
-                out:
-                    - PORT_OUT
-        """
+id:
+  name: test_design
+  library: {library_name}
+structure: {{}}
+signals:
+  out:
+  - PORT_OUT
+"""
 
         frontend = YamlFrontend()
         res = frontend.parse_str([YAML]).modules[0]
@@ -855,15 +1074,15 @@ class TestIPCoreDescriptionFrontend:
         vendor_name = "antmicro"
         library_name = "default"
         YAML = f"""
-        name: foo
-        vendor: {vendor_name}
-        library: {library_name}
-
-        external:
-            ports:
-                out:
-                    - PORT_OUT
-        """
+id:
+  name: foo
+  vendor: {vendor_name}
+  library: {library_name}
+structure: {{}}
+signals:
+  out:
+  - PORT_OUT
+"""
 
         frontend = YamlFrontend()
         res = frontend.parse_str([YAML]).modules[0]
@@ -996,7 +1215,7 @@ class TestCombinedYamlFrontend:
         assert out.modules[0].id.name == "memory_block"
 
 
-class TestDesignPositionsFrontend:
+class TestModulePositionsFrontend:
     def test_positions(self):
         src = """
 modules:
@@ -1037,7 +1256,7 @@ modules:
     position: [9.0, 5.0]
 """
 
-        frontend = DesignPositionsFrontend()
+        frontend = ModulePositionsFrontend()
         pos = frontend.parse_str(src)
 
         assert pos == {

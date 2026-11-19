@@ -1,23 +1,24 @@
-# Copyright (c) 2023-2024 Antmicro <www.antmicro.com>
-# SPDX-License-Identifier: Apache-2.0
-
-name: project_top
-
-ips:
-  ip_ibuf:
-    file: file:ipcores/ibuf.yaml
-
-connections:
-  ports:
+id:
+  name: project_top
+  vendor: vendor
+  library: libdefault
+  version: '0.1'
+signals:
+  in:
+  - name: PORT_CLK
+  out:
+  - name: PORT_OUT
+structure:
+  ips:
     ip_ibuf:
-      clk: PORT_CLK
-      rst: 0
-      a: 1
-      z: PORT_OUT
-
-external:
-  ports:
-    in:
-      - PORT_CLK
-    out:
-      - PORT_OUT
+      file: file:ipcores/ibuf.yaml
+  connections:
+    ports:
+      ip_ibuf:
+        clk: PORT_CLK
+        rst:
+          value: '0'
+        a:
+          value: '1'
+        z: PORT_OUT
+    interfaces: {}

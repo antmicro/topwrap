@@ -2,6 +2,7 @@ id:
   library: libdefault
   name: DataCache
   vendor: vendor
+implementation: external
 signals:
   in:
   - {name: io_cpu_memory_mmuBus_rsp_allowRead}

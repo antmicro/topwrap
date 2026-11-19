@@ -10,7 +10,7 @@ import topwrap.cli.main  # noqa: F401 - register CLI commands
 from topwrap.cli import cli, load_interfaces_from_repos
 from topwrap.cli.package import _collect_sources
 from topwrap.frontend.sv.frontend import SystemVerilogFrontend
-from topwrap.frontend.yaml.ip_core import IPCoreDescriptionFrontend
+from topwrap.frontend.yaml.module import ModuleDescriptionFrontend
 from topwrap.library import clear_index_cache, library_contents, module_index
 from topwrap.util import get_config
 
@@ -44,7 +44,7 @@ def test_package_frontend_approach_with_unknown_module(
     if approach == "best-effort":
         run_cli("package", str(source), "--output", str(output), *args)
 
-        module = IPCoreDescriptionFrontend().parse_file(output / "widget.yaml")
+        module = ModuleDescriptionFrontend().parse_file(output / "widget.yaml")
         assert module.id.name == "widget"
         assert [port.name for port in module.ports] == ["clk"]
     else:
@@ -65,7 +65,7 @@ def test_package_frontend_approach_with_valid_module(tmp_path: Path, approach: s
 
     run_cli("package", str(source), "--output", str(output), "--frontend-approach", approach)
 
-    module = IPCoreDescriptionFrontend().parse_file(output / "widget.yaml")
+    module = ModuleDescriptionFrontend().parse_file(output / "widget.yaml")
     assert module.id.name == "widget"
     assert [port.name for port in module.ports] == ["clk"]
 
@@ -213,7 +213,7 @@ def test_package_saves_only_new_interface_definitions(
     monkeypatch.setitem(get_config().libraries, "packaged", str(output))
     clear_index_cache()
     try:
-        module = IPCoreDescriptionFrontend().parse_file(
+        module = ModuleDescriptionFrontend().parse_file(
             module_index()["vendor:libdefault:widget:0.1"]
         )
         assert module.interfaces[0].definition.id.name == "new_if"

@@ -1,20 +1,28 @@
-# Copyright (c) 2023-2024 Antmicro <www.antmicro.com>
-# SPDX-License-Identifier: Apache-2.0
-
-name: top
-ips:
-  core1:
-    file: file:clog2_tester2.yaml
-connections:
-  ports:
+id:
+  name: top
+  vendor: vendor
+  library: libdefault
+  version: '0.1'
+signals:
+  in:
+  - name: PORT_CLK
+  - name: PORT_VEC_IN
+    bound:
+    - (clog2(depth*2)-2)
+    - '0'
+  out:
+  - name: PORT_VEC_OUT
+    bound:
+    - (clog2(depth*2)-2)
+    - '0'
+structure:
+  ips:
     core1:
-      i_clk: PORT_CLK
-      i_waddr: PORT_VEC_IN
-      o_waddr: PORT_VEC_OUT
-external:
-  ports:
-    in:
-      - PORT_CLK
-      - PORT_VEC_IN
-    out:
-      - PORT_VEC_OUT
+      file: file:clog2_tester2.yaml
+  connections:
+    ports:
+      core1:
+        i_clk: PORT_CLK
+        i_waddr: PORT_VEC_IN
+        o_waddr: PORT_VEC_OUT
+    interfaces: {}

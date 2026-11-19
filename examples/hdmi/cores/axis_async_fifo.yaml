@@ -5,6 +5,7 @@ id:
   library: libdefault
   vendor: vendor
   name: axis_async_fifo
+implementation: external
 
 parameters:
     DATA_WIDTH: 8
@@ -17,10 +18,7 @@ parameters:
 
 interfaces:
     s_axis:
-        type:
-            name: axi4stream
-            vendor: vendor
-            library: libdefault
+        type: vendor:libdefault:axi4stream:0.1
         mode: subordinate
         signals:
             in:
@@ -35,10 +33,7 @@ interfaces:
                 tready: s_axis_tready
 
     m_axis:
-        type:
-            name: axi4stream
-            vendor: vendor
-            library: libdefault
+        type: vendor:libdefault:axi4stream:0.1
         mode: manager
         signals:
             in:

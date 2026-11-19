@@ -2,6 +2,7 @@ id:
   library: libdefault
   name: crg
   vendor: vendor
+implementation: external
 signals:
   in:
   - {name: clk100}

@@ -19,8 +19,7 @@ from topwrap.backend.yaml.interface import InterfaceDefinitionDescriptionBackend
 from topwrap.cli import cli
 from topwrap.config import ConfigManager
 from topwrap.frontend.ipxact.frontend import IpXactFrontend
-from topwrap.frontend.yaml.design import DesignDescriptionFrontend
-from topwrap.frontend.yaml.ip_core import IPCoreDescriptionFrontend
+from topwrap.frontend.yaml.module import ModuleDescriptionFrontend
 from topwrap.library import clear_index_cache
 from topwrap.plugin.base import BuildException
 from topwrap.util import get_config, read_json_file
@@ -305,9 +304,9 @@ class TestCli:
     @pytest.mark.parametrize(
         ("design", "should_fail", "should_fail_without_validations"),
         [
-            ("empty.yaml", False, False),
             ("no_external_ports.yaml", False, False),
-            ("only_id.yaml", False, False),
+            # Without a structure there is no Verilog to generate.
+            ("only_id.yaml", True, True),
             ("only_subgraph.yaml", False, False),
             ("not_driven_clock.yaml", True, False),
             ("not_driven_reset.yaml", True, False),
@@ -530,7 +529,7 @@ class TestRepoCli:
         mods_in_srcs = {
             "advanced_top", "axi_dispctrl_v1_0", "BETWEEN", "char_processor", "c_mod_2",
             "DMATop", "s1_mod_2", "s1_mod_3", "s2_mod_1", "s2_mod_2", "seq_to_sci4_bridge",
-            "string_sequencer", "SUB", "SUBEMPTY", "top", "SUB0", "SUBEMPTY0"
+            "string_sequencer", "SUB", "SUBEMPTY", "SUB_inner", "SUBEMPTY_inner", "top"
         }  # fmt: skip
 
         return (mods_in_srcs, sv_sources + kpm_sources + yaml_sources)
@@ -545,7 +544,7 @@ class TestRepoCli:
     def test_repo_parse_minimal(self, all_sources: tuple[set[str], list[Path]], tmpdir: Path):
         mods_in_srcs, sources = all_sources
 
-        # TODO: Remove when IPCoreYamlBackend starts supporting multiple dim bit vectors
+        # TODO: Remove when ModuleYamlBackend starts supporting multiple dim bit vectors
         sources_str = set()
         for s in sources:
             if "string_sequencer" in str(s):
@@ -611,7 +610,7 @@ class TestRepoCli:
     ):
         repo_path = Path(tmpdir) / "repo_parse_norm"
 
-        # TODO: Remove when IPCoreYamlBackend starts supporting multiple dim bit vectors
+        # TODO: Remove when ModuleYamlBackend starts supporting multiple dim bit vectors
         sources = []
         for s in sv_sources:
             if "string_sequencer" in str(s):
@@ -823,16 +822,16 @@ class TestExtractCli:
         monkeypatch.setattr("topwrap.config.config", ConfigManager().load())
 
         run_cli("extract", "-d", str(example_file), "-b", str(tmp_path), "--output", "topwrapIP")
-        des_front = DesignDescriptionFrontend()
-        ip_front = IPCoreDescriptionFrontend()
+        des_front = ModuleDescriptionFrontend()
+        ip_front = ModuleDescriptionFrontend()
 
-        orig_des, _ = des_front.parse_file(Path(example_file))
+        orig_des = des_front.parse_file(Path(example_file))
         assert orig_des is not None
 
         new_mod = ip_front.parse_file(tmp_path / "topwrapIP")
         assert new_mod is not None
 
-        _compare_modules(orig_des.parent, new_mod, compare_designs=False)
+        _compare_modules(orig_des, new_mod, compare_designs=False)
 
         if run_make:
             subprocess.run(["make", "clean"], check=True)

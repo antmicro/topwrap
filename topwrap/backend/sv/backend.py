@@ -1,5 +1,6 @@
 # Copyright (c) 2025 Antmicro <www.antmicro.com>
 # SPDX-License-Identifier: Apache-2.0
+
 import copy
 import logging
 from collections import defaultdict
@@ -12,11 +13,10 @@ from typing_extensions import override
 from topwrap.backend.backend import Backend, BackendOutputInfo
 from topwrap.backend.generator import GeneratorNotImplementedError
 from topwrap.backend.sv.common import SVFile, SVFileType, get_template
-from topwrap.backend.sv.design import SystemVerilogDesignBackend
 from topwrap.backend.sv.generators import verilog_generators_map
+from topwrap.backend.sv.module import SystemVerilogModuleBackend
 from topwrap.logger import log_module_interfaces
 from topwrap.model.connections import PortDirection
-from topwrap.model.design import Design
 from topwrap.model.hdl_types import BitStruct, Logic
 from topwrap.model.interconnect import Interconnect
 from topwrap.model.interface import (
@@ -24,8 +24,8 @@ from topwrap.model.interface import (
     InterfaceMode,
     InterfaceSignal,
 )
-from topwrap.model.misc import Implementation, ObjectId
-from topwrap.model.module import Module
+from topwrap.model.misc import ObjectId
+from topwrap.model.module import Implementation, Module
 
 logger = logging.getLogger(__name__)
 
@@ -60,7 +60,7 @@ class SystemVerilogBackend(Backend[SVOutput]):
         :param desc_comms: Adds documentation comments right before the respective
             SV entity declaration containing its description and the generation time
         :param mod_stubs: Additionally generate empty SV module definitions for IR Modules
-            in the hierarchy that don't have a design associated (usually meaning they should be
+            in the hierarchy with ``Implementation.EXTERNAL`` (meaning they should be
             defined externally). Mainly for debugging purposes.
         """
 
@@ -73,18 +73,18 @@ class SystemVerilogBackend(Backend[SVOutput]):
     @override
     def represent(self, module: Module) -> SVOutput:
         """
-        :param module: Top module to represent, its `Design` and components will
+        :param module: Top module to represent, its design and components will
         be used to generate SystemVerilog top file.
 
         :raises GeneratorNotImplementedError: This exception will be raised when an `Interconnect`
-            without `Generator` implementation for this `Backend` is encountered in the `Design`
+            without `Generator` implementation for this `Backend` is encountered in the design
         :raises InterconnectGenerationError: Raised when there is problem with generating HDL code
             in one of `Interconnect`s
         """
 
         pkg_items = dict[str, Logic]()
         intfs = set[ObjectId[InterfaceDefinition]]()
-        mods_to_repr = list[Design]()
+        mods_to_repr = list[Module]()
 
         def _try_append(log: Logic):
             if log.name is not None and log.name not in pkg_items:
@@ -103,19 +103,18 @@ class SystemVerilogBackend(Backend[SVOutput]):
                 for sig in intf.signals:
                     _try_append(sig.resolve().type)
             if mod._id not in self.modules or mod._id == module._id:
-                if mod.design is not None:
-                    if len(mod.design.interconnects) > 0:
-                        mods_to_repr.append(copy.deepcopy(mod.design))
+                if mod.implementation is Implementation.GENERATED:
+                    if len(mod.interconnects) > 0:
+                        # Interconnect lowering mutates the module.
+                        mods_to_repr.append(copy.deepcopy(mod))
                     else:
-                        # `Design` is deepcopied when there is at least one `Interconnect` present,
-                        # it is because `Interconnect` is converted to `Module` and added to
-                        # `Design` as `ModuleInstance`, it is needed for generating connections and
-                        # module instance in SystemVerilog code.
-                        mods_to_repr.append(mod.design)
+                        mods_to_repr.append(mod)
                 elif self.mod_stubs:
-                    des = Design()
-                    des.parent = mod
-                    mods_to_repr.append(des)
+                    stub = copy.copy(mod)
+                    stub._components = []
+                    stub._connections = []
+                    stub._interconnects = []
+                    mods_to_repr.append(stub)
             log_module_interfaces(logger, mod)
 
         interconnects = []
@@ -127,9 +126,8 @@ class SystemVerilogBackend(Backend[SVOutput]):
             pkg_name = module.id.name + "_pkg"
             pkg = self.represent_package(pkg_name, pkg_items)
 
-        # Interconnects need to be added to design before this
-        # because represent_design represents top module as well
-        modules = [self.represent_design(d, pkg_name) for d in mods_to_repr]
+        # Module emission needs the instances added by interconnect lowering.
+        modules = [self.represent_module(d, pkg_name) for d in mods_to_repr]
 
         # interconnects need to be generated before modules are represented
         # but putting them fist in list make it that in generated file
@@ -162,10 +160,10 @@ class SystemVerilogBackend(Backend[SVOutput]):
                 if file is not None:
                     yield BackendOutputInfo(content=file.content, filename=f"{file.name}.sv")
 
-    def represent_design(self, des: Design, package_name: Optional[str]) -> SVFile:
-        back = SystemVerilogDesignBackend(package_name, self.all_pins, self.desc_comms)
+    def represent_module(self, des: Module, package_name: Optional[str]) -> SVFile:
+        back = SystemVerilogModuleBackend(package_name, self.all_pins, self.desc_comms)
         out = back.serialize(des)
-        return SVFile(content=out, type=SVFileType.MODULE, name=des.parent.id.name)
+        return SVFile(content=out, type=SVFileType.MODULE, name=des.id.name)
 
     def represent_interface(
         self, intf: InterfaceDefinition, package_name: Optional[str] = None
@@ -199,7 +197,7 @@ class SystemVerilogBackend(Backend[SVOutput]):
 
         verilog_file = generator.generate(
             interconnect,
-            generator.add_module_instance_to_design(interconnect),
+            generator.add_module_instance(interconnect),
         )
 
         return verilog_file

@@ -2,6 +2,7 @@ id:
   library: libdefault
   name: core2
   vendor: vendor
+implementation: external
 interfaces:
   inter_2:
     mode: subordinate
@@ -12,10 +13,7 @@ interfaces:
         CVALID: {name: c_tvalid}
       out:
         CREADY: {name: c_tready}
-    type:
-      name: coreStream
-      vendor: vendor
-      library: libdefault
+    type: vendor:libdefault:coreStream:0.1
 signals:
   in:
   - {name: in_2}

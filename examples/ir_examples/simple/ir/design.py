@@ -5,9 +5,8 @@ from topwrap.model.connections import (
     PortDirection,
     ReferencedPort,
 )
-from topwrap.model.design import Design, ModuleInstance
 from topwrap.model.misc import ElaboratableValue, Identifier
-from topwrap.model.module import Module
+from topwrap.model.module import Implementation, Module, ModuleInstance
 
 from .lfsr_gen import lfsr_gen
 from .two_mux import two_mux
@@ -43,41 +42,40 @@ external_ports = [
 module = Module(
     id=Identifier(name="top"),
     ports=external_ports,
-    design=Design(
-        components=[inst_two_mux, gen1, gen2],
-        connections=[
-            PortConnection(
-                source=ReferencedPort(instance=inst_two_mux, io=two_mux.ports[0]),
-                target=ReferencedPort.external(external_ports[2]),
-            ),
-            PortConnection(
-                source=ReferencedPort(instance=inst_two_mux, io=two_mux.ports[1]),
-                target=ReferencedPort(instance=gen1, io=lfsr_gen.ports[2]),
-            ),
-            PortConnection(
-                source=ReferencedPort(instance=inst_two_mux, io=two_mux.ports[2]),
-                target=ReferencedPort(instance=gen2, io=lfsr_gen.ports[2]),
-            ),
-            PortConnection(
-                source=ReferencedPort(instance=inst_two_mux, io=two_mux.ports[3]),
-                target=ReferencedPort.external(external_ports[3]),
-            ),
-            PortConnection(
-                source=ReferencedPort(instance=gen1, io=lfsr_gen.ports[0]),
-                target=ReferencedPort.external(external_ports[0]),
-            ),
-            PortConnection(
-                source=ReferencedPort(instance=gen1, io=lfsr_gen.ports[1]),
-                target=ReferencedPort.external(external_ports[1]),
-            ),
-            PortConnection(
-                source=ReferencedPort(instance=gen2, io=lfsr_gen.ports[0]),
-                target=ReferencedPort.external(external_ports[0]),
-            ),
-            PortConnection(
-                source=ReferencedPort(instance=gen2, io=lfsr_gen.ports[1]),
-                target=ReferencedPort.external(external_ports[1]),
-            ),
-        ],
-    ),
+    implementation=Implementation.GENERATED,
+    components=[inst_two_mux, gen1, gen2],
+    connections=[
+        PortConnection(
+            source=ReferencedPort(instance=inst_two_mux, io=two_mux.ports[0]),
+            target=ReferencedPort.external(external_ports[2]),
+        ),
+        PortConnection(
+            source=ReferencedPort(instance=inst_two_mux, io=two_mux.ports[1]),
+            target=ReferencedPort(instance=gen1, io=lfsr_gen.ports[2]),
+        ),
+        PortConnection(
+            source=ReferencedPort(instance=inst_two_mux, io=two_mux.ports[2]),
+            target=ReferencedPort(instance=gen2, io=lfsr_gen.ports[2]),
+        ),
+        PortConnection(
+            source=ReferencedPort(instance=inst_two_mux, io=two_mux.ports[3]),
+            target=ReferencedPort.external(external_ports[3]),
+        ),
+        PortConnection(
+            source=ReferencedPort(instance=gen1, io=lfsr_gen.ports[0]),
+            target=ReferencedPort.external(external_ports[0]),
+        ),
+        PortConnection(
+            source=ReferencedPort(instance=gen1, io=lfsr_gen.ports[1]),
+            target=ReferencedPort.external(external_ports[1]),
+        ),
+        PortConnection(
+            source=ReferencedPort(instance=gen2, io=lfsr_gen.ports[0]),
+            target=ReferencedPort.external(external_ports[0]),
+        ),
+        PortConnection(
+            source=ReferencedPort(instance=gen2, io=lfsr_gen.ports[1]),
+            target=ReferencedPort.external(external_ports[1]),
+        ),
+    ],
 )

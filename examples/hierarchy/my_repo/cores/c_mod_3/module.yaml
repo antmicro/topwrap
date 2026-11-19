@@ -2,6 +2,7 @@ id:
   library: libdefault
   name: c_mod_3
   vendor: vendor
+implementation: external
 signals:
   in:
   - {name: c_int_in_1}

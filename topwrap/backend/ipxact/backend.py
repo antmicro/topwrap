@@ -13,11 +13,10 @@ from topwrap.backend.backend import Backend, BackendOutputInfo, BackendParseExce
 from topwrap.backend.generator import GeneratorNotImplementedError
 from topwrap.backend.sv.generators import verilog_generators_map
 from topwrap.model.connections import ConstantConnection, InterfaceConnection, Port, PortConnection
-from topwrap.model.design import Design
 from topwrap.model.hdl_types import LogicArray, LogicBitSelect
 from topwrap.model.interface import Interface, InterfaceDefinition, InterfaceMode, InterfaceSignal
 from topwrap.model.misc import ObjectId, Parameter
-from topwrap.model.module import Module
+from topwrap.model.module import Implementation, Module
 
 logger = logging.getLogger(__name__)
 
@@ -70,7 +69,7 @@ class IPXACTBackend(Backend[IPXACTOutput]):
 
         xact_component.model = ipxact.modelType()
 
-        if module.design is not None:
+        if module.has_structure:
             name = f"{module.id.name}.designcfg_{module.id.version}"
             xact_component.model.instantiations = ipxact.instantiationsType(
                 designConfigurationInstantiation=[
@@ -139,11 +138,11 @@ class IPXACTBackend(Backend[IPXACTOutput]):
         if len(xact_params) > 0:
             xact_component.parameters = ipxact.parameters(parameter=xact_params)
 
-        if module.design is None:
+        if module.implementation is not Implementation.GENERATED:
             xact_instation = ipxact.componentInstantiationType(name="rtl", displayName="rtl")
-            xact_component.model.instantiations = ipxact.instantiationsType(
-                componentInstantiation=[xact_instation]
-            )
+            if xact_component.model.instantiations is None:
+                xact_component.model.instantiations = ipxact.instantiationsType()
+            xact_component.model.instantiations.componentInstantiation = [xact_instation]
             if len(xact_moduleParams) > 0:
                 xact_instation.moduleParameters = ipxact.moduleParametersType(
                     moduleParameter=xact_moduleParams
@@ -297,7 +296,7 @@ class IPXACTBackend(Backend[IPXACTOutput]):
         return xact_ports
 
     def _represent_design_connections(
-        self, des: Design
+        self, des: Module
     ) -> Tuple[list[ipxact.adHocConnection], list[ipxact.interconnection]]:
         xact_connections = []
         xact_interfaces = []
@@ -398,10 +397,10 @@ class IPXACTBackend(Backend[IPXACTOutput]):
                 xact_connections.append(xact_connection)
         return xact_connections, xact_interfaces
 
-    def represent_design(
-        self, des: Design, parameter_to_uuid: Dict[ObjectId[Parameter], str]
+    def represent_module(
+        self, des: Module, parameter_to_uuid: Dict[ObjectId[Parameter], str]
     ) -> Tuple[ipxact.design, ipxact.designConfiguration]:
-        parent_module_id = des.parent.id
+        parent_module_id = des.id
         xact_design = ipxact.design(
             name=f"{parent_module_id.name}.design",
             vendor=parent_module_id.vendor,
@@ -508,17 +507,14 @@ class IPXACTBackend(Backend[IPXACTOutput]):
 
     @override
     def represent(self, module: Module) -> IPXACTOutput:
-        if module.design is not None and len(module.design.interconnects) > 0:
+        if module.has_structure and module.interconnects:
+            # Interconnect lowering mutates the module.
             used_module = copy.deepcopy(module)
         else:
-            # `Design` is deepcopied when there is at least one `Interconnect` present,
-            # it is because `Interconnect` is converted to `Module` and added to `Design`
-            # as `ModuleInstance`, it is needed for generating connections and module instance
-            # in SystemVerilog code.
             used_module = module
 
-        if used_module.design is not None:
-            des = used_module.design
+        if used_module.has_structure:
+            des = used_module
 
             designs_to_parse = queue.SimpleQueue()
             added_modules = set()
@@ -529,8 +525,8 @@ class IPXACTBackend(Backend[IPXACTOutput]):
             for mod in used_module.hierarchy():
                 for iface in mod.interfaces:
                     iface_definitions.append(self.represent_iface(iface.definition))
-                if mod.design is not None:
-                    for interconnect in mod.design.interconnects:
+                if mod.has_structure:
+                    for interconnect in mod.interconnects:
                         # Reuse system verilog generator
                         # Different HDL backends could generate different IR modules
                         # for example SV generator for wishbone don't create clk and rst signals
@@ -539,7 +535,7 @@ class IPXACTBackend(Backend[IPXACTOutput]):
                             raise GeneratorNotImplementedError(interconnect, self)
 
                         generator = verilog_generators_map[type(interconnect)]()
-                        generator.add_module_instance_to_design(interconnect)
+                        generator.add_module_instance(interconnect)
 
             parsed_designs = []
 
@@ -555,11 +551,10 @@ class IPXACTBackend(Backend[IPXACTOutput]):
                         parsed_components.append(
                             self.represent_component(component.module, parameter_to_uuid)
                         )
-                        mod_des = current_mod.design
-                        if mod_des is not None:
-                            designs_to_parse.put(mod_des)
+                        if current_mod.has_structure:
+                            designs_to_parse.put(current_mod)
                 # once we have all uuid's for parameters, then parse design
-                parsed_designs.append(self.represent_design(current_des, parameter_to_uuid))
+                parsed_designs.append(self.represent_module(current_des, parameter_to_uuid))
 
             return IPXACTOutput(parsed_components, parsed_designs, iface_definitions)
         else:

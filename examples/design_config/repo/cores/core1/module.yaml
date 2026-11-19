@@ -2,6 +2,7 @@ id:
   library: libdefault
   name: core1
   vendor: vendor
+implementation: external
 interfaces:
   inter_1:
     mode: manager
@@ -12,10 +13,7 @@ interfaces:
         CDATA: {bound: ['31', '0'], name: c_tdata}
         CKEEP: {bound: ['3', '0'], name: c_tkeep}
         CVALID: {name: c_tvalid}
-    type:
-      name: coreStream
-      vendor: vendor
-      library: libdefault
+    type: vendor:libdefault:coreStream:0.1
 signals:
   in:
   - {bound: ['3', '0'], name: c_tkeep}

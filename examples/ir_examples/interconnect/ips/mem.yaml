@@ -2,6 +2,7 @@ id:
   name: memory_block
   vendor: vendor
   library: libdefault
+implementation: external
 
 signals:
   in:
@@ -14,8 +15,7 @@ parameters:
 
 interfaces:
   bus:
-    type:
-      name: wishbone
+    type: vendor:libdefault:wishbone:0.1
     mode: subordinate
 
     parameters:

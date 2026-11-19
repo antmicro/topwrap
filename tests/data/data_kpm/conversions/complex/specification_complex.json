@@ -50,15 +50,15 @@
         ]
       },
       {
-        "name": "IP Cores",
-        "nodeLayers": [
-          "IP Cores"
-        ]
-      },
-      {
         "name": "Identifiers",
         "nodeLayers": [
           "Identifiers"
+        ]
+      },
+      {
+        "name": "Modules",
+        "nodeLayers": [
+          "Modules"
         ]
       }
     ],
@@ -186,7 +186,7 @@
           "name": "BETWEEN",
           "vendor": "vendor"
         },
-        "source": "tests/data/data_kpm/conversions/complex/project_complex.yaml"
+        "source": null
       },
       "category": "vendor/libdefault",
       "interfaces": [
@@ -197,7 +197,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "BETWEEN v0.1 (vendor/libdefault)"
     },
     {
@@ -483,7 +483,7 @@
           "name": "SUB",
           "vendor": "vendor"
         },
-        "source": "tests/data/data_kpm/conversions/complex/project_complex.yaml"
+        "source": null
       },
       "category": "vendor/libdefault",
       "interfaces": [
@@ -500,7 +500,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "SUB v0.1 (vendor/libdefault)"
     },
     {
@@ -510,10 +510,42 @@
         "full_module_id": {
           "version": "0.1",
           "library": "libdefault",
-          "name": "SUB0",
+          "name": "SUBEMPTY",
           "vendor": "vendor"
         },
-        "source": "tests/data/data_kpm/conversions/complex/project_complex.yaml"
+        "source": null
+      },
+      "category": "vendor/libdefault",
+      "layer": "Modules",
+      "name": "SUBEMPTY v0.1 (vendor/libdefault)"
+    },
+    {
+      "abstract": false,
+      "additionalData": {
+        "config": null,
+        "full_module_id": {
+          "version": "0.1",
+          "library": "libdefault",
+          "name": "SUBEMPTY_inner",
+          "vendor": "vendor"
+        },
+        "source": null
+      },
+      "category": "vendor/libdefault",
+      "layer": "Modules",
+      "name": "SUBEMPTY_inner v0.1 (vendor/libdefault)"
+    },
+    {
+      "abstract": false,
+      "additionalData": {
+        "config": null,
+        "full_module_id": {
+          "version": "0.1",
+          "library": "libdefault",
+          "name": "SUB_inner",
+          "vendor": "vendor"
+        },
+        "source": null
       },
       "category": "vendor/libdefault",
       "interfaces": [
@@ -530,40 +562,8 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
-      "name": "SUB0 v0.1 (vendor/libdefault)"
-    },
-    {
-      "abstract": false,
-      "additionalData": {
-        "config": null,
-        "full_module_id": {
-          "version": "0.1",
-          "library": "libdefault",
-          "name": "SUBEMPTY",
-          "vendor": "vendor"
-        },
-        "source": "tests/data/data_kpm/conversions/complex/project_complex.yaml"
-      },
-      "category": "vendor/libdefault",
-      "layer": "IP Cores",
-      "name": "SUBEMPTY v0.1 (vendor/libdefault)"
-    },
-    {
-      "abstract": false,
-      "additionalData": {
-        "config": null,
-        "full_module_id": {
-          "version": "0.1",
-          "library": "libdefault",
-          "name": "SUBEMPTY0",
-          "vendor": "vendor"
-        },
-        "source": "tests/data/data_kpm/conversions/complex/project_complex.yaml"
-      },
-      "category": "vendor/libdefault",
-      "layer": "IP Cores",
-      "name": "SUBEMPTY0 v0.1 (vendor/libdefault)"
+      "layer": "Modules",
+      "name": "SUB_inner v0.1 (vendor/libdefault)"
     },
     {
       "abstract": false,
@@ -600,7 +600,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "c_mod_2 v0.1 (vendor/libdefault)"
     },
     {
@@ -638,7 +638,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "s1_mod_2 v0.1 (vendor/libdefault)"
     },
     {
@@ -676,7 +676,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "s1_mod_3 v0.1 (vendor/libdefault)",
       "properties": [
         {
@@ -733,7 +733,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "s2_mod_1 v0.1 (vendor/libdefault)"
     },
     {
@@ -777,7 +777,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "s2_mod_2 v0.1 (vendor/libdefault)"
     },
     {
@@ -826,7 +826,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "top v0.1 (vendor/libdefault)"
     }
   ]

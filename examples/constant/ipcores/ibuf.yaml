@@ -5,6 +5,7 @@ id:
   library: libdefault
   vendor: vendor
   name: ibuf
+implementation: external
 
 signals:
   in:

@@ -17,7 +17,7 @@ from topwrap.model.hdl_types import (
     LogicArray,
     LogicBitSelect,
 )
-from topwrap.model.inference.port import PortSelector, PortSelectorOp
+from topwrap.model.inference.port_selector import PortSelector, PortSelectorOp
 from topwrap.model.interface import Interface, InterfaceDefinition, InterfaceMode, InterfaceSignal
 from topwrap.model.misc import ElaboratableValue, ObjectId, Parameter, QuerableView
 from topwrap.model.module import Module
@@ -488,7 +488,7 @@ def _candidate_interfaces_for_group(
             mode=mode,
             definition=intf,
             signals={
-                sig._id: ports[pname].make_referenced_port(module, mode, sig)
+                sig._id: ports[pname].resolve_and_check(module, mode, sig)
                 for pname, sig in matched_ports.items()
             },
             parameters=params,

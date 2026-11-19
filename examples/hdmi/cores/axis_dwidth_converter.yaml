@@ -5,6 +5,7 @@ id:
   library: libdefault
   vendor: vendor
   name: axis_dwidth_converter
+implementation: external
 
 parameters:
     IN_DATA_WIDTH: 64
@@ -12,10 +13,7 @@ parameters:
 
 interfaces:
     s_axis:
-        type:
-            name: axi4stream
-            vendor: vendor
-            library: libdefault
+        type: vendor:libdefault:axi4stream:0.1
         mode: subordinate
         signals:
             in:
@@ -25,10 +23,7 @@ interfaces:
                 tready: s_axis_tready
 
     m_axis:
-        type:
-            name: axi4stream
-            vendor: vendor
-            library: libdefault
+        type: vendor:libdefault:axi4stream:0.1
         mode: manager
         signals:
             in:

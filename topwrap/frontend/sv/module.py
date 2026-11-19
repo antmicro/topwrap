@@ -1,5 +1,6 @@
 # Copyright (c) 2025 Antmicro <www.antmicro.com>
 # SPDX-License-Identifier: Apache-2.0
+
 import logging
 import re
 from collections import deque
@@ -20,7 +21,6 @@ from topwrap.model.connections import (
     PortDirection,
     ReferencedPort,
 )
-from topwrap.model.design import Design, ModuleInstance
 from topwrap.model.hdl_types import (
     Bit,
     Bits,
@@ -39,15 +39,8 @@ from topwrap.model.interface import (
     InterfaceSignal,
     InterfaceSignalConfiguration,
 )
-from topwrap.model.misc import (
-    ElaboratableValue,
-    FileReference,
-    Identifier,
-    Implementation,
-    ObjectId,
-    Parameter,
-)
-from topwrap.model.module import Module
+from topwrap.model.misc import ElaboratableValue, FileReference, Identifier, ObjectId, Parameter
+from topwrap.model.module import Implementation, Module, ModuleInstance
 from topwrap.util import MISSING, is_simple_sv_literal
 
 logger = logging.getLogger(__name__)
@@ -3078,7 +3071,10 @@ class _ModuleAstParserState:
         self._repair_dangling_external_outputs_from_concat_text()
         self._repair_logic_inputs_from_instance_port_names()
         if self.components or self.connections:
-            self.mod.design = Design(components=self.components, connections=self.connections)
+            for comp in self.components:
+                self.mod.add_component(comp)
+            for conn in self.connections:
+                self.mod.add_connection(conn)
         return self.mod
 
     def parse(self) -> Module:

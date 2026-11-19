@@ -66,15 +66,15 @@
         ]
       },
       {
-        "name": "IP Cores",
-        "nodeLayers": [
-          "IP Cores"
-        ]
-      },
-      {
         "name": "Identifiers",
         "nodeLayers": [
           "Identifiers"
+        ]
+      },
+      {
+        "name": "Modules",
+        "nodeLayers": [
+          "Modules"
         ]
       }
     ],
@@ -546,7 +546,7 @@
           "type": "antmicro.com_topwrap-interfaces_axi4_0.1"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "axi_axil_adapter v0.1 (vendor/libdefault)",
       "properties": [
         {
@@ -700,7 +700,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "axi_dispctrl v0.1 (vendor/libdefault)"
     },
     {
@@ -762,7 +762,7 @@
           "type": "antmicro.com_topwrap-interfaces_axi4_0.1"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "axi_interconnect v0.1 (vendor/libdefault)",
       "properties": [
         {
@@ -879,7 +879,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "axi_protocol_converter v0.1 (vendor/libdefault)"
     },
     {
@@ -971,7 +971,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "axis_async_fifo v0.1 (vendor/libdefault)",
       "properties": [
         {
@@ -1058,7 +1058,7 @@
           "type": "antmicro.com_topwrap-interfaces_axi4stream_0.1"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "axis_dwidth_converter v0.1 (vendor/libdefault)",
       "properties": [
         {
@@ -1120,7 +1120,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "clock_crossing v0.1 (vendor/libdefault)"
     },
     {
@@ -1200,7 +1200,7 @@
           "type": "antmicro.com_topwrap-interfaces_axi4lite_0.1"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "dma_axi_in_axis_out v0.1 (vendor/libdefault)"
     },
     {
@@ -1346,7 +1346,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "hdmi_tx v0.1 (vendor/libdefault)"
     },
     {
@@ -1414,7 +1414,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "litex_mmcm v0.1 (vendor/libdefault)"
     },
     {
@@ -1500,7 +1500,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "proc_sys_reset v0.1 (vendor/libdefault)"
     },
     {
@@ -1763,7 +1763,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "ps7 v0.1 (vendor/libdefault)"
     },
     {
@@ -1976,7 +1976,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "top v0.1 (vendor/libdefault)"
     }
   ]

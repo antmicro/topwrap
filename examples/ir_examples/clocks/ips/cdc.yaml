@@ -2,6 +2,7 @@ id:
   vendor: vendor
   library: libdefault
   name: axis_cdc
+implementation: external
 
 signals:
   in:
@@ -11,8 +12,7 @@ signals:
 
 interfaces:
   io_a:
-    type:
-      name: axi4stream
+    type: vendor:libdefault:axi4stream:0.1
     mode: subordinate
     clock: clk_a
     reset: rst
@@ -23,8 +23,7 @@ interfaces:
         tkeep: [a_ctrl_i, 4, 0, 3, 0]
 
   io_b:
-    type:
-      name: axi4stream
+    type: vendor:libdefault:axi4stream:0.1
     mode: manager
     clock: clk_b
     reset: rst

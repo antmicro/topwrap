@@ -26,23 +26,17 @@ from topwrap.backend.kpm.common import Positions
 from topwrap.backend.kpm.dataflow import KpmDataflowBackend
 from topwrap.backend.kpm.specification import KpmSpecificationBackend
 from topwrap.backend.yaml.backend import (
-    DesignDescriptionBackend,
-    DesignPositionsBackend,
-    IpCoreDescriptionBackend,
+    ModuleDescriptionBackend,
+    ModulePositionsBackend,
 )
 from topwrap.backend.yaml.common.interface_schema import InterfaceDefinitionDescription
+from topwrap.backend.yaml.common.module_schema import ModuleDescription, ModulePorts
 from topwrap.backend.yaml.interface import InterfaceDefinitionDescriptionBackend
 from topwrap.config import ConfigManager
 from topwrap.frontend.kpm.frontend import KpmFrontend
 from topwrap.frontend.sv.frontend import SystemVerilogFrontend
-from topwrap.frontend.yaml.design import DesignDescriptionFrontend
-from topwrap.frontend.yaml.design_schema import (
-    DesignDescription,
-    DesignExternalPorts,
-    DesignExternalSection,
-)
 from topwrap.frontend.yaml.interface import InterfaceDefinitionDescriptionFrontend
-from topwrap.frontend.yaml.ip_core import IPCoreDescriptionFrontend
+from topwrap.frontend.yaml.module import ModuleDescriptionFrontend
 from topwrap.interconnects.wishbone_rr import (
     WishboneInterconnect,
     WishboneRRManagerParams,
@@ -59,7 +53,6 @@ from topwrap.model.connections import (
     Reset,
     ResetPolarity,
 )
-from topwrap.model.design import Design, ModuleInstance
 from topwrap.model.hdl_types import (
     Bit,
     Bits,
@@ -84,10 +77,9 @@ from topwrap.model.misc import (
     ExtensionData,
     FileReference,
     Identifier,
-    Implementation,
     Parameter,
 )
-from topwrap.model.module import Module
+from topwrap.model.module import Implementation, Module, ModuleInstance
 from topwrap.plugin.pipeline import BuildPipeline
 from topwrap.resource_field import (
     FileReferenceHandler,
@@ -106,10 +98,10 @@ def get_intf_def_by_id_or_error(id: Identifier) -> InterfaceDefinition:
     return rsc.definition
 
 
-class TestIpCoreDescriptionBackend:
+class TestModuleDescriptionBackend:
     @pytest.mark.parametrize("top", [simp_top, intf_top, intr_top, hier_top, adv_top])
     def test_ir_examples(self, top: Module):
-        backend = IpCoreDescriptionBackend()
+        backend = ModuleDescriptionBackend(include_structure=False)
 
         out = backend.represent(top)
         [out] = backend.serialize(out)
@@ -118,11 +110,11 @@ class TestIpCoreDescriptionBackend:
         # intr_top uses a custom Wishbone definition, not the one coming from the repo
         # adv_top uses a custom fake interface with no definition in the repo
         if top not in [intr_top, adv_top]:
-            frontend = IPCoreDescriptionFrontend()
+            frontend = ModuleDescriptionFrontend()
             mod = frontend.parse_str(out.content)
 
             golden = copy.deepcopy(top)
-            golden.design = None
+            golden.implementation = Implementation.EXTERNAL
 
             _compare_modules(golden, mod)
 
@@ -137,15 +129,26 @@ class TestIpCoreDescriptionBackend:
             ],
         )
 
-        backend = IpCoreDescriptionBackend()
+        backend = ModuleDescriptionBackend()
 
         out = backend.represent(top)
         [out] = backend.serialize(out)
 
-        frontend = IPCoreDescriptionFrontend()
+        frontend = ModuleDescriptionFrontend()
         mod = frontend.parse_str(out.content)
 
         _compare_modules(top, mod)
+
+    def test_generated_extensions_are_preserved(self):
+        top = Module(
+            id=Identifier("top"),
+            implementation=Implementation.GENERATED,
+            extensions=[ExtensionData(name="plugin", data={"foo": 1})],
+        )
+
+        assert ModuleDescriptionBackend().represent(top).description.extensions == {
+            "plugin": {"foo": 1}
+        }
 
     def test_independent_signals(self):
         wishbone = get_intf_def_by_id_or_error(Identifier("wishbone"))
@@ -177,12 +180,12 @@ class TestIpCoreDescriptionBackend:
             interfaces=exti,
         )
 
-        backend = IpCoreDescriptionBackend()
+        backend = ModuleDescriptionBackend()
 
         out = backend.represent(top)
         [out] = backend.serialize(out)
 
-        frontend = IPCoreDescriptionFrontend()
+        frontend = ModuleDescriptionFrontend()
         mod = frontend.parse_str(out.content)
 
         _compare_modules(top, mod)
@@ -219,7 +222,7 @@ class TestIpCoreDescriptionBackend:
         [module1] = frontend.parse_str([intf, src1]).modules
         [module2] = frontend.parse_str([intf, src2]).modules
 
-        backend = IpCoreDescriptionBackend()
+        backend = ModuleDescriptionBackend()
 
         out1 = backend.represent(module1)
         [out1] = backend.serialize(out1)
@@ -230,6 +233,7 @@ class TestIpCoreDescriptionBackend:
         tree2 = yaml.safe_load(out2.content)
 
         assert tree1 == {
+            "implementation": "external",
             "interfaces": {
                 "mgr": {
                     "mode": "manager",
@@ -246,6 +250,7 @@ class TestIpCoreDescriptionBackend:
         }
 
         assert tree2 == {
+            "implementation": "external",
             "interfaces": {
                 "sub": {
                     "mode": "subordinate",
@@ -274,13 +279,14 @@ class TestIpCoreDescriptionBackend:
             ports=ports,
         )
 
-        backend = IpCoreDescriptionBackend()
+        backend = ModuleDescriptionBackend()
 
         out = backend.represent(top)
         [out] = backend.serialize(out)
         tree = yaml.safe_load(out.content)
 
         assert tree == {
+            "implementation": "external",
             "id": {"name": "top", "library": "libdefault", "vendor": "vendor", "version": "0.1"},
             "signals": {
                 "in": [
@@ -313,13 +319,14 @@ class TestIpCoreDescriptionBackend:
             ],
         )
 
-        backend = IpCoreDescriptionBackend()
+        backend = ModuleDescriptionBackend()
 
         out = backend.represent(top)
         [out] = backend.serialize(out)
         tree = yaml.safe_load(out.content)
 
         assert tree == {
+            "implementation": "external",
             "id": {"name": "top", "library": "libdefault", "vendor": "vendor", "version": "0.1"},
             "signals": {
                 "in": [
@@ -332,7 +339,7 @@ class TestIpCoreDescriptionBackend:
             },
         }
 
-        frontend = IPCoreDescriptionFrontend()
+        frontend = ModuleDescriptionFrontend()
         mod = frontend.parse_str(out.content)
         _compare_modules(top, mod)
 
@@ -345,13 +352,14 @@ class TestIpCoreDescriptionBackend:
             ],
         )
 
-        backend = IpCoreDescriptionBackend()
+        backend = ModuleDescriptionBackend()
 
         out = backend.represent(mod)
         [out] = backend.serialize(out)
         tree = yaml.safe_load(out.content)
 
         assert tree == {
+            "implementation": "external",
             "id": {"name": "top", "library": "libdefault", "vendor": "vendor", "version": "0.1"},
             "parameters": {
                 "foo": "32",
@@ -367,12 +375,13 @@ class TestIpCoreDescriptionBackend:
             clocks=[Clock(name="clk_1", clock=port1), Clock(name="second_clk", clock=port2)],
         )
 
-        backend = IpCoreDescriptionBackend()
+        backend = ModuleDescriptionBackend()
         out = backend.represent(mod)
         [out] = backend.serialize(out)
         tree = yaml.safe_load(out.content)
 
         assert tree == {
+            "implementation": "external",
             "id": {
                 "name": "clock_test",
                 "library": "libdefault",
@@ -402,12 +411,13 @@ class TestIpCoreDescriptionBackend:
         mod.add_reset(rst1)
         mod.add_reset(rst2)
 
-        backend = IpCoreDescriptionBackend()
+        backend = ModuleDescriptionBackend()
         out = backend.represent(mod)
         [out] = backend.serialize(out)
         tree = yaml.safe_load(out.content)
 
         assert tree == {
+            "implementation": "external",
             "id": {
                 "name": "clock_test",
                 "library": "libdefault",
@@ -447,13 +457,14 @@ class TestIpCoreDescriptionBackend:
             ports=ports,
         )
 
-        backend = IpCoreDescriptionBackend()
+        backend = ModuleDescriptionBackend()
 
         out = backend.represent(top)
         [out] = backend.serialize(out)
         tree = yaml.safe_load(out.content)
 
         assert tree == {
+            "implementation": "external",
             "id": {"name": "top", "library": "libdefault", "vendor": "vendor", "version": "0.1"},
             "signals": {
                 "in": [
@@ -482,7 +493,7 @@ class TestIpCoreDescriptionBackend:
             ports=[Port(name="foo", direction=PortDirection.IN, type=ty)],
         )
 
-        backend = IpCoreDescriptionBackend()
+        backend = ModuleDescriptionBackend()
         [out] = backend.serialize(backend.represent(top))
         tree = yaml.safe_load(out.content)
 
@@ -535,13 +546,14 @@ class TestIpCoreDescriptionBackend:
             interfaces=intfs,
         )
 
-        backend = IpCoreDescriptionBackend()
+        backend = ModuleDescriptionBackend()
 
         out = backend.represent(top)
         [out] = backend.serialize(out)
         tree = yaml.safe_load(out.content)
 
         assert tree == {
+            "implementation": "external",
             "id": {"name": "top", "library": "libdefault", "vendor": "vendor", "version": "0.1"},
             "signals": {
                 "in": [
@@ -582,7 +594,7 @@ class TestIpCoreDescriptionBackend:
         }
 
 
-class TestDesignDescriptionBackend:
+class TestStructuredModuleBackend:
     @pytest.mark.parametrize(
         "src",
         [
@@ -598,39 +610,39 @@ class TestDesignDescriptionBackend:
         ],
     )
     def test_examples(self, src: Path):
-        front = DesignDescriptionFrontend()
-        back = DesignDescriptionBackend()
+        front = ModuleDescriptionFrontend()
+        back = ModuleDescriptionBackend()
 
-        orig_des, _ = front.parse_file(src)
+        orig_des = front.parse_file(src)
 
-        out = back.represent(orig_des.parent)
+        out = back.represent(orig_des)
         [out] = back.serialize(out)
 
-        new_des, _ = front.parse_str(out.content)
+        new_des = front.parse_str(out.content)
 
-        _compare_modules(orig_des.parent, new_des.parent)
+        _compare_modules(orig_des, new_des)
 
     def test_extensions(self):
-        design = Design(
+        top = Module(
+            id=Identifier("top"),
+            implementation=Implementation.GENERATED,
             extensions=[
                 ExtensionData(name="key0", data=123),
                 ExtensionData(name="key1", data="text"),
                 ExtensionData(name="key2", data=[1, 2, 3]),
                 ExtensionData(name="key3", data={"subkey1": 123}),
-            ]
+            ],
         )
 
-        top = Module(id=Identifier("top"), design=design)
-
-        backend = DesignDescriptionBackend()
+        backend = ModuleDescriptionBackend()
 
         out = backend.represent(top)
         [out] = backend.serialize(out)
 
-        frontend = DesignDescriptionFrontend()
-        design_parsed, _ = frontend.parse_str(out.content)
+        frontend = ModuleDescriptionFrontend()
+        design_parsed = frontend.parse_str(out.content)
 
-        _compare_designs(design, design_parsed)
+        _compare_designs(top, design_parsed)
 
     def test_intr_comp_intfs(self):
         wishbone = get_intf_def_by_id_or_error(Identifier("wishbone"))
@@ -661,7 +673,10 @@ class TestDesignDescriptionBackend:
         )
         comp = ModuleInstance(name="sub", module=sub)
 
-        des = Design(
+        top = Module(
+            id=Identifier(name="top"),
+            ports=topp,
+            implementation=Implementation.GENERATED,
             components=[comp],
             interconnects=[
                 WishboneInterconnect(
@@ -687,16 +702,30 @@ class TestDesignDescriptionBackend:
                 )
             ],
         )
-        top = Module(
-            id=Identifier(name="top"),
-            ports=topp,
-            design=des,
-        )
 
-        back = DesignDescriptionBackend()
+        back = ModuleDescriptionBackend()
 
         out = back.represent(top)
         [out] = back.serialize(out)
+
+    def test_generated_module_from_hdl_stays_inline(self, tmp_path: Path):
+        hdl = tmp_path / "sub.sv"
+        hdl.write_text("module sub; endmodule\n")
+        sub = Module(
+            id=Identifier("sub"),
+            implementation=Implementation.GENERATED,
+            refs=[FileReference(hdl)],
+        )
+        top = Module(
+            id=Identifier("top"),
+            implementation=Implementation.GENERATED,
+            components=[ModuleInstance(name="u", module=sub)],
+        )
+
+        out = ModuleDescriptionBackend().represent(top).description
+
+        assert set(out.structure.ips) == {"u"}
+        assert out.structure.ips["u"].module is not None
 
     def test_config_output(self):
         # Combinations of configuration options
@@ -720,13 +749,13 @@ class TestDesignDescriptionBackend:
         for is_missing, fic, rep in product(missing, force_interface_compliance, repositories):
             cnf = ConfigDescription(fic, rep)
 
-            des = Design(config=cnf if not is_missing else None)
             mod = Module(
                 id=Identifier("top"),
-                design=des,
+                implementation=Implementation.GENERATED,
+                config=cnf if not is_missing else None,
             )
 
-            back = DesignDescriptionBackend()
+            back = ModuleDescriptionBackend()
             out = back.represent(mod)
 
             out_cnf = out.description.config
@@ -774,28 +803,44 @@ class TestDesignDescriptionBackend:
 
     def test_multidimensional_top_level_ports_roundtrip(self):
         design_yaml = """
-            name: top
-            external:
-              ports:
-                in:
-                  - name: in_arr
-                    bound: [[1, 0], [7, 0], [3, 0]]
-                out:
-                  - name: out_vec
-                    bound: [[15, 0]]
-            """
+id:
+  name: top
+  vendor: vendor
+  library: libdefault
+  version: '0.1'
+signals:
+  in:
+  - name: in_arr
+    bound:
+    - - '1'
+      - '0'
+    - - '7'
+      - '0'
+    - - '3'
+      - '0'
+  out:
+  - name: out_vec
+    bound:
+    - '15'
+    - '0'
+structure:
+  ips: {}
+  connections:
+    ports: {}
+    interfaces: {}
+"""
 
-        front = DesignDescriptionFrontend()
-        orig_des, _ = front.parse_str(design_yaml)
+        front = ModuleDescriptionFrontend()
+        orig_des = front.parse_str(design_yaml)
 
-        back = DesignDescriptionBackend()
-        out = back.represent(orig_des.parent)
+        back = ModuleDescriptionBackend()
+        out = back.represent(orig_des)
         [out] = back.serialize(out)
 
-        new_des, _ = front.parse_str(out.content)
+        new_des = front.parse_str(out.content)
 
-        in_arr = new_des.parent.ports.find_by_name_or_error("in_arr")
-        out_vec = new_des.parent.ports.find_by_name_or_error("out_vec")
+        in_arr = new_des.ports.find_by_name_or_error("in_arr")
+        out_vec = new_des.ports.find_by_name_or_error("out_vec")
 
         assert isinstance(in_arr.type, LogicArray)
         assert in_arr.type.dimensions == [
@@ -817,9 +862,9 @@ class TestDesignDescriptionBackend:
 
         # we have to work around like this due to bug #105975
         for mod in modules_paths:
-            modules.append(IPCoreDescriptionFrontend().parse_file(mod))
+            modules.append(ModuleDescriptionFrontend().parse_file(mod))
 
-        des, _ = DesignDescriptionFrontend(modules).parse_file(
+        des = ModuleDescriptionFrontend(modules).parse_file(
             Path("examples/ir_examples/domains/top.yaml")
         )
 
@@ -829,15 +874,15 @@ class TestDesignDescriptionBackend:
 
         spec = spec_back.build()
         flow_back = KpmDataflowBackend(spec)
-        flow_back.represent_design(des)
+        flow_back.represent_module(des)
         spec = flow_back.apply_subgraphs_to_spec(spec)
         dataflow = flow_back.build()
 
         kpm_front = KpmFrontend(modules)
         out = kpm_front.parse_str([json.dumps(dataflow)])
-        top = kpm_front.get_top_design(out.modules).parent
+        top = kpm_front.get_top_module(out.modules)
 
-        back_yaml = DesignDescriptionBackend()
+        back_yaml = ModuleDescriptionBackend()
 
         out = back_yaml.represent(top)
         [out] = back_yaml.serialize(out)
@@ -881,18 +926,19 @@ class TestDesignDescriptionBackend:
             name="mm",
             map={0x1000000: MemoryMapSubordinate(rif, {"size": ElaboratableValue(0x1000)})},
         )
-        des = Design(
+        top = Module(
+            id=Identifier("top"),
+            implementation=Implementation.GENERATED,
             components=[comp],
             memory_maps={"mm": mm},
         )
-        top = Module(id=Identifier("top"), design=des)
 
-        back = DesignDescriptionBackend()
+        back = ModuleDescriptionBackend()
         out = back.represent(top)
         [out] = back.serialize(out)
         tree = yaml.safe_load(out.content)
 
-        assert tree["memory_maps"] == {
+        assert tree["structure"]["memory_maps"] == {
             "mm": {
                 "sub": {
                     "interface": {
@@ -904,7 +950,7 @@ class TestDesignDescriptionBackend:
         }
 
 
-class TestDesignPositionsBackend:
+class TestModulePositionsBackend:
     def test_positions(self):
         pos = {
             Identifier("foo"): Positions(
@@ -921,7 +967,7 @@ class TestDesignPositionsBackend:
             ),
         }
 
-        backend = DesignPositionsBackend()
+        backend = ModulePositionsBackend()
         out = backend.represent("name", pos)
         [out] = backend.serialize(out)
 
@@ -977,11 +1023,12 @@ class TestDesignPositionsBackend:
         }
 
     def test_position_field_correct_formatting(self):
-        ports = DesignExternalPorts(input=["first_port"], output=["second_port"], inout=[])
-        external = DesignExternalSection(ports=ports)
-        des = DesignDescription(name="top", positions="my_position_file.yaml", external=external)
+        ports = ModulePorts(input={"first_port"}, output={"second_port"}, inout=set())
+        des = ModuleDescription(
+            id=Identifier("top"), positions="my_position_file.yaml", signals=ports
+        )
 
-        data = DesignDescription.Schema().dump(des)
+        data = ModuleDescription.Schema().dump(des)
         str_out = yaml.safe_dump(data)
         assert "..." not in str_out
 
@@ -1252,7 +1299,7 @@ class TestInterfaceDescriptionBackend:
         }
 
 
-class TestDesignIpPipeline:
+class TestYamlDeclarationPipeline:
     @pytest.mark.parametrize(
         ["src", "run_make"],
         [
@@ -1269,7 +1316,7 @@ class TestDesignIpPipeline:
             (Path("examples/user_repository/project.yaml"), False),
         ],
     )
-    def test_design_ip_equivalence(
+    def test_module_declaration_equivalence(
         self, src: Path, run_make: bool, monkeypatch: pytest.MonkeyPatch
     ):
         assert src.exists()
@@ -1282,13 +1329,13 @@ class TestDesignIpPipeline:
         monkeypatch.setattr("topwrap.config.config", ConfigManager().load())
 
         # Need to use pipeline to load config from design file for examples/design_config
-        pipeline = BuildPipeline.yaml_design_ip_pipeline()
+        pipeline = BuildPipeline.yaml_declaration_pipeline()
         pipeline.prepare_files([], design_source=Path(src.name))
         pipeline.process()
         ctx = pipeline.ctx
 
-        ip_front = IPCoreDescriptionFrontend()
-        back = IpCoreDescriptionBackend()
+        ip_front = ModuleDescriptionFrontend()
+        back = ModuleDescriptionBackend()
 
         assert ctx.top_module is not None
         orig_mod = ctx.top_module

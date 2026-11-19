@@ -1,117 +1,169 @@
-connections:
-  ports:
+id:
+  name: top
+  vendor: vendor
+  library: libdefault
+  version: '0.1'
+signals:
+  in:
+  - name: ex_out_1
+  - name: ex_out_2
+  out:
+  - name: ex_in_1
+structure:
+  ips:
     complex_sub:
-      cs_in_1: [counter, c_out_1]
-      cs_out_1: ex_in_1
+      module:
+        id:
+          name: complex_sub
+          vendor: vendor
+          library: libdefault
+          version: '0.1'
+        signals:
+          in:
+          - name: cs_in_1
+          - name: cs_empty_port_in
+          out:
+          - name: cs_out_1
+        structure:
+          ips:
+            sub_1:
+              module:
+                id:
+                  name: sub_1
+                  vendor: vendor
+                  library: libdefault
+                  version: '0.1'
+                signals:
+                  in:
+                  - name: cs_s1_int_const_in
+                  - name: cs_s1_empty_in
+                  - name: cs_s1_mod_in_1
+                  out:
+                  - name: cs_s1_empty_out
+                  - name: cs_s1_int_out_2
+                  - name: cs_s1_int_out_1
+                structure:
+                  ips:
+                    s1_mod_1:
+                      file: repo[my_repo]:s1_mod_1
+                    s1_mod_2:
+                      file: repo[my_repo]:s1_mod_2
+                    s1_mod_3:
+                      file: repo[my_repo]:s1_mod_3
+                      parameters:
+                        SUB_VALUE: 18
+                  connections:
+                    ports:
+                      s1_mod_1:
+                        cs_s1_f_ext_const_in: cs_s1_int_const_in
+                        cs_s1_f_mod_in_1: cs_s1_mod_in_1
+                      s1_mod_2:
+                        cs_s1_f_int_out_1: cs_s1_int_out_1
+                        cs_s1_mint_in_1:
+                        - s1_mod_1
+                        - cs_s1_mint_out_1
+                      s1_mod_3:
+                        cs_s1_f_int_out_2: cs_s1_int_out_2
+                        cs_s1_mint_in_2:
+                        - s1_mod_1
+                        - cs_s1_mint_out_1
+                    interfaces: {}
+            sub_2:
+              module:
+                id:
+                  name: sub_2
+                  vendor: vendor
+                  library: libdefault
+                  version: '0.1'
+                signals:
+                  in:
+                  - name: cs_s2_int_in_2
+                  - name: cs_s2_int_in_1
+                  out:
+                  - name: cs_s2_mod_out_1
+                structure:
+                  ips:
+                    s2_mod_1:
+                      file: repo[my_repo]:s2_mod_1
+                    s2_mod_2:
+                      file: repo[my_repo]:s2_mod_2
+                  connections:
+                    ports:
+                      s2_mod_1:
+                        cs_s2_f_int_in_1: cs_s2_int_in_1
+                        cs_s2_f_int_in_2: cs_s2_int_in_2
+                      s2_mod_2:
+                        cs_s2_f_mod_out_1: cs_s2_mod_out_1
+                        cs_s2_mint_in_1:
+                        - s2_mod_1
+                        - cs_s2_mint_out_1
+                        cs_s2_mint_in_2:
+                        - s2_mod_1
+                        - cs_s2_mint_out_2
+                    interfaces: {}
+          connections:
+            ports:
+              sub_1:
+                cs_s1_int_const_in:
+                  value: '1'
+                cs_s1_mod_in_1: cs_in_1
+              sub_2:
+                cs_s2_int_in_1:
+                - sub_1
+                - cs_s1_int_out_1
+                cs_s2_int_in_2:
+                - sub_1
+                - cs_s1_int_out_2
+                cs_s2_mod_out_1: cs_out_1
+            interfaces: {}
     counter:
-      c_in_1: ex_out_1
-      c_in_2: ex_out_2
-
-external:
-  ports:
-    in:
-      - ex_out_1
-      - ex_out_2
-    out:
-      - ex_in_1
-
-hierarchies:
-  complex_sub:
-    connections:
-      ports:
-        sub_1:
-          cs_s1_int_const_in: 1
-          cs_s1_mod_in_1: cs_in_1
-        sub_2:
-          cs_s2_int_in_1: [sub_1, cs_s1_int_out_1]
-          cs_s2_int_in_2: [sub_1, cs_s1_int_out_2]
-          cs_s2_mod_out_1: cs_out_1
-    external:
-      ports:
-        in:
-          - cs_in_1
-          - cs_empty_port_in
-        out:
-          - cs_out_1
-    hierarchies:
-      sub_1:
-        ips:
-          s1_mod_1:
-            file: repo[my_repo]:s1_mod_1
-          s1_mod_2:
-            file: repo[my_repo]:s1_mod_2
-          s1_mod_3:
-            file: repo[my_repo]:s1_mod_3
-            parameters:
-              SUB_VALUE: 18
-        connections:
-          ports:
-            s1_mod_1:
-              cs_s1_f_ext_const_in: cs_s1_int_const_in
-              cs_s1_f_mod_in_1: cs_s1_mod_in_1
-            s1_mod_2:
-              cs_s1_f_int_out_1: cs_s1_int_out_1
-              cs_s1_mint_in_1: [s1_mod_1, cs_s1_mint_out_1]
-            s1_mod_3:
-              cs_s1_f_int_out_2: cs_s1_int_out_2
-              cs_s1_mint_in_2: [s1_mod_1, cs_s1_mint_out_1]
-        external:
-          ports:
-            in:
-              - cs_s1_int_const_in
-              - cs_s1_mod_in_1
-              - cs_s1_empty_in
-            out:
-              - cs_s1_int_out_1
-              - cs_s1_int_out_2
-              - cs_s1_empty_out
-      sub_2:
-        ips:
-          s2_mod_1:
-            file: repo[my_repo]:s2_mod_1
-          s2_mod_2:
-            file: repo[my_repo]:s2_mod_2
-        connections:
-          ports:
-            s2_mod_1:
-              cs_s2_f_int_in_1: cs_s2_int_in_1
-              cs_s2_f_int_in_2: cs_s2_int_in_2
-            s2_mod_2:
-              cs_s2_f_mod_out_1: cs_s2_mod_out_1
-              cs_s2_mint_in_1: [s2_mod_1, cs_s2_mint_out_1]
-              cs_s2_mint_in_2: [s2_mod_1, cs_s2_mint_out_2]
-        external:
-          ports:
-            in:
-              - cs_s2_int_in_1
-              - cs_s2_int_in_2
-            out:
-              - cs_s2_mod_out_1
-  counter:
-    ips:
-      c_mod_1:
-        file: repo[my_repo]:c_mod_1
-        parameters:
-          MAX_VALUE: 16
-      c_mod_2:
-        file: repo[my_repo]:c_mod_2
-      c_mod_3:
-        file: repo[my_repo]:c_mod_3
-    connections:
-      ports:
-        c_mod_1:
-          c_mod_in_1: c_in_1
-        c_mod_2:
-          c_mod_in_2: c_in_2
-        c_mod_3:
-          c_int_const_in: 1
-          c_int_in_1: [c_mod_2, c_int_out_2]
-          c_int_in_2: [c_mod_1, c_int_out_1]
-          c_mod_out_1: c_out_1
-    external:
-      ports:
-        in:
-          - c_in_1
-          - c_in_2
-        out:
-          - c_out_1
+      module:
+        id:
+          name: counter
+          vendor: vendor
+          library: libdefault
+          version: '0.1'
+        signals:
+          in:
+          - name: c_in_2
+          - name: c_in_1
+          out:
+          - name: c_out_1
+        structure:
+          ips:
+            c_mod_1:
+              file: repo[my_repo]:c_mod_1
+              parameters:
+                MAX_VALUE: 16
+            c_mod_2:
+              file: repo[my_repo]:c_mod_2
+            c_mod_3:
+              file: repo[my_repo]:c_mod_3
+          connections:
+            ports:
+              c_mod_1:
+                c_mod_in_1: c_in_1
+              c_mod_2:
+                c_mod_in_2: c_in_2
+              c_mod_3:
+                c_int_const_in:
+                  value: '1'
+                c_int_in_1:
+                - c_mod_2
+                - c_int_out_2
+                c_int_in_2:
+                - c_mod_1
+                - c_int_out_1
+                c_mod_out_1: c_out_1
+            interfaces: {}
+  connections:
+    ports:
+      complex_sub:
+        cs_in_1:
+        - counter
+        - c_out_1
+        cs_out_1: ex_in_1
+      counter:
+        c_in_1: ex_out_1
+        c_in_2: ex_out_2
+    interfaces: {}

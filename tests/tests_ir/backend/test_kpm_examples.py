@@ -8,7 +8,7 @@ import pytest
 
 from topwrap.backend.kpm.dataflow import KpmDataflowBackend
 from topwrap.frontend.yaml.frontend import YamlFrontend
-from topwrap.model.module import Module
+from topwrap.model.module import Implementation, Module
 from topwrap.util import JsonType, read_json_file
 
 
@@ -49,7 +49,7 @@ def all_design_modules(all_design_paths: Dict[str, Path]) -> Dict[str, Module]:
     output = {}
     for name, path in all_design_paths.items():
         des_module = frontend.parse_files([path]).modules[0]
-        des_module.design.update_interconnects_from_memory_maps()
+        des_module.update_interconnects_from_memory_maps()
         output[name] = des_module
     return output
 
@@ -77,7 +77,7 @@ PS7_NAME = "ps7"
 PWM_NAME = "litex_pwm_top"
 
 # PWM
-PWM_IPCORE_NODES = 3  # All IP Cores from examples/pwm/project.yaml
+PWM_MODULE_NODES = 3  # Modules from examples/pwm/project.yaml
 
 PWM_EXTERNAL_METANODES = 1  # Unique external metanodes
 PWM_CONSTANT_METANODES = 0  # Unique constant metanodes
@@ -90,7 +90,7 @@ PWM_CORE_PWM_CONNECTIONS = 4  # Connections to PWM module
 PWM_UNIQUE_CONNECTIONS = 8  # Total unique connections
 
 # HDMI
-HDMI_IPCORE_NODES = 15  # All IP Cores from examples/hdmi/project.yaml
+HDMI_MODULE_NODES = 15  # Modules from examples/hdmi/project.yaml
 
 HDMI_EXTERNAL_METANODES = 29  # Unique external metanodes
 HDMI_CONSTANT_METANODES = 2  # Unique constant metanodes
@@ -101,7 +101,7 @@ HDMI_UNIQUE_CONNECTIONS = 96  # Total unique connections
 # HIERARCHY
 HIERARCHY_GRAPHS = 5  # 5 graphs in total (main + 4 sub)
 
-HIERARCHY_IPCORE_NODES = 8
+HIERARCHY_MODULE_NODES = 8
 HIERARCHY_SUBGRAPH_NODES = 4
 
 HIERARCHY_EXTERNAL_METANODES = 15
@@ -123,10 +123,10 @@ class TestKpmBackendPWMExample:
 
     @pytest.fixture
     def pwm_dataflow(self, pwm_module: Module, pwm_specification: JsonType) -> JsonType:
-        assert pwm_module.design
+        assert pwm_module.implementation is Implementation.GENERATED
 
         flow = KpmDataflowBackend(pwm_specification)
-        flow.represent_design(pwm_module.design)
+        flow.represent_module(pwm_module)
         return flow.build()
 
     def test_elements(self, pwm_dataflow: JsonType):
@@ -141,7 +141,7 @@ class TestKpmBackendPWMExample:
         assert "nodes" in graph
         assert "connections" in graph
 
-        assert len(graph["nodes"]) == PWM_IPCORE_NODES + PWM_METANODES
+        assert len(graph["nodes"]) == PWM_MODULE_NODES + PWM_METANODES
 
     def test_nodes(self, pwm_dataflow: JsonType):
         """
@@ -257,10 +257,10 @@ class TestKpmBackendHDMIExample:
 
     @pytest.fixture
     def hdmi_dataflow(self, hdmi_module: Module, hdmi_specification: JsonType) -> JsonType:
-        assert hdmi_module.design
+        assert hdmi_module.implementation is Implementation.GENERATED
 
         flow = KpmDataflowBackend(hdmi_specification)
-        flow.represent_design(hdmi_module.design)
+        flow.represent_module(hdmi_module)
         return flow.build()
 
     def test_elements(self, hdmi_dataflow: JsonType):
@@ -275,7 +275,7 @@ class TestKpmBackendHDMIExample:
         assert "nodes" in graph
         assert "connections" in graph
 
-        assert len(graph["nodes"]) == HDMI_IPCORE_NODES + HDMI_METANODES
+        assert len(graph["nodes"]) == HDMI_MODULE_NODES + HDMI_METANODES
 
     def test_nodes(self, hdmi_dataflow: JsonType):
         """
@@ -370,10 +370,10 @@ class TestKpmBackendHierarchyExample:
     def hierarchy_dataflow(
         self, hierarchy_module: Module, hierarchy_specification: JsonType
     ) -> JsonType:
-        assert hierarchy_module.design
+        assert hierarchy_module.implementation is Implementation.GENERATED
 
         flow = KpmDataflowBackend(hierarchy_specification)
-        flow.represent_design(hierarchy_module.design, depth=-1)
+        flow.represent_module(hierarchy_module, depth=-1)
         return flow.build()
 
     @pytest.fixture
@@ -404,7 +404,7 @@ class TestKpmBackendHierarchyExample:
 
         assert (
             len(all_nodes)
-            == HIERARCHY_IPCORE_NODES + HIERARCHY_SUBGRAPH_NODES + HIERARCHY_METANODES
+            == HIERARCHY_MODULE_NODES + HIERARCHY_SUBGRAPH_NODES + HIERARCHY_METANODES
         )
 
     def test_nodes(self, all_nodes: list[JsonType]):
@@ -534,9 +534,9 @@ class TestNestedHierarchySubgraphs:
         self, all_design_modules: Dict[str, Module], all_specification_files: Dict[str, JsonType]
     ):
         for name, module in all_design_modules.items():
-            assert module.design
+            assert module.implementation is Implementation.GENERATED
             flow = KpmDataflowBackend(all_specification_files[name])
-            flow.represent_design(module.design, depth=-1)
+            flow.represent_module(module, depth=-1)
             dataflow = flow.build()
 
             for graph in dataflow.get("graphs", []):

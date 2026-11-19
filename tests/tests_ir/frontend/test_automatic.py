@@ -9,10 +9,10 @@ import pytest
 
 from examples.ir_examples.modules import adv_top
 from topwrap.backend.sv.backend import SystemVerilogBackend
+from topwrap.backend.yaml.common.module_schema import ModuleDescription
 from topwrap.frontend.automatic import AutomaticFrontend
 from topwrap.frontend.kpm.frontend import KpmFrontend
 from topwrap.frontend.sv.frontend import SystemVerilogFrontend
-from topwrap.frontend.yaml.design_schema import DesignDescription
 from topwrap.frontend.yaml.frontend import YamlFrontend
 
 
@@ -41,8 +41,8 @@ def kpm_sources():
 @pytest.fixture
 def yaml_sources() -> list[Path]:
     des_path = Path("tests/data/data_build/design.yaml")
-    desc = DesignDescription.load(des_path)
-    return [des_path] + [p.path for p in desc.all_ips]
+    desc = ModuleDescription.load(des_path)
+    return [des_path] + [p.path for p in desc.all_ips if p.file is not None]
 
 
 class TestAutomaticFrontend:

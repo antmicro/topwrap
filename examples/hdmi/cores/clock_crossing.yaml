@@ -5,6 +5,7 @@ id:
   library: libdefault
   vendor: vendor
   name: clock_crossing
+implementation: external
 
 signals:
     in:

@@ -14,9 +14,8 @@ from topwrap.model.connections import (
     PortConnection,
     PortDirection,
 )
-from topwrap.model.design import ModuleInstance
 from topwrap.model.interface import InterfaceDefinition
-from topwrap.model.module import Module
+from topwrap.model.module import Implementation, Module, ModuleInstance
 from topwrap.repo.exceptions import ResourceNotFoundException
 from topwrap.repo.user_repo import InterfaceDefinitionResource
 from topwrap.util import JsonType, get_config, read_json_file
@@ -132,9 +131,9 @@ class TestKpmFrontendPWMExample:
         """
         Check that the components have expected parameter values.
         """
-        assert pwm_module.design
+        assert pwm_module.implementation is Implementation.GENERATED
 
-        axi_inst = pwm_module.design.components.find_by_name_or_error("axi_bridge")
+        axi_inst = pwm_module.components.find_by_name_or_error("axi_bridge")
 
         assert _all_inst_params(axi_inst) == {
             "ADDR_WIDTH": "32",
@@ -157,7 +156,7 @@ class TestKpmFrontendPWMExample:
         """
         Check that the design has all expected connections.
         """
-        design = pwm_module.design
+        design = pwm_module
         assert design
 
         AXI_NAME = "axi_bridge"
@@ -206,9 +205,9 @@ class TestKpmFrontendHDMIExample:
         """
         Check that the components have expected parameter values.
         """
-        assert hdmi_module.design
+        assert hdmi_module.implementation is Implementation.GENERATED
 
-        axi_inst = hdmi_module.design.components.find_by_name_or_error("axi_interconnect0")
+        axi_inst = hdmi_module.components.find_by_name_or_error("axi_interconnect0")
 
         params = _all_inst_params(axi_inst)
         assert params["ADDR_WIDTH"] == "32"
@@ -254,7 +253,7 @@ class TestKpmFrontendHDMIExample:
         """
         Check that the design has all expected connections.
         """
-        design = hdmi_module.design
+        design = hdmi_module
         assert design
 
         port_conns = [x for x in design.connections if isinstance(x, PortConnection)]
@@ -319,49 +318,49 @@ class TestKpmFrontendHierarchyExample:
 
     @pytest.fixture
     def counter_module(self, hierarchy_module: Module) -> Module:
-        assert hierarchy_module.design
-        counter_inst = hierarchy_module.design.components.find_by_name_or_error("counter")
+        assert hierarchy_module.implementation is Implementation.GENERATED
+        counter_inst = hierarchy_module.components.find_by_name_or_error("counter")
         return counter_inst.module
 
     @pytest.fixture
     def complex_sub_module(self, hierarchy_module: Module) -> Module:
-        assert hierarchy_module.design
-        complex_sub_inst = hierarchy_module.design.components.find_by_name_or_error("complex_sub")
+        assert hierarchy_module.implementation is Implementation.GENERATED
+        complex_sub_inst = hierarchy_module.components.find_by_name_or_error("complex_sub")
         return complex_sub_inst.module
 
     @pytest.fixture
     def sub_1_module(self, complex_sub_module: Module) -> Module:
-        assert complex_sub_module.design
-        sub_1_inst = complex_sub_module.design.components.find_by_name_or_error("sub_1")
+        assert complex_sub_module.implementation is Implementation.GENERATED
+        sub_1_inst = complex_sub_module.components.find_by_name_or_error("sub_1")
         return sub_1_inst.module
 
     @pytest.fixture
     def sub_2_module(self, complex_sub_module: Module) -> Module:
-        assert complex_sub_module.design
-        sub_2_inst = complex_sub_module.design.components.find_by_name_or_error("sub_2")
+        assert complex_sub_module.implementation is Implementation.GENERATED
+        sub_2_inst = complex_sub_module.components.find_by_name_or_error("sub_2")
         return sub_2_inst.module
 
     def test_properties(self, hierarchy_module: Module):
         """
         Check that the components have expected parameter values.
         """
-        assert hierarchy_module.design
+        assert hierarchy_module.implementation is Implementation.GENERATED
 
-        counter_inst = hierarchy_module.design.components.find_by_name_or_error("counter")
+        counter_inst = hierarchy_module.components.find_by_name_or_error("counter")
         counter = counter_inst.module
-        assert counter.design
-        c_mod_1_inst = counter.design.components.find_by_name_or_error("c_mod_1")
+        assert counter.implementation is Implementation.GENERATED
+        c_mod_1_inst = counter.components.find_by_name_or_error("c_mod_1")
         assert _all_inst_params(c_mod_1_inst) == {"MAX_VALUE": "16"}
 
-        complex_sub_inst = hierarchy_module.design.components.find_by_name_or_error("complex_sub")
+        complex_sub_inst = hierarchy_module.components.find_by_name_or_error("complex_sub")
         complex_sub = complex_sub_inst.module
-        assert complex_sub.design
+        assert complex_sub.implementation is Implementation.GENERATED
 
-        sub_1_inst = complex_sub.design.components.find_by_name_or_error("sub_1")
+        sub_1_inst = complex_sub.components.find_by_name_or_error("sub_1")
         sub_1 = sub_1_inst.module
-        assert sub_1.design
+        assert sub_1.implementation is Implementation.GENERATED
 
-        s1_mod_3_inst = sub_1.design.components.find_by_name_or_error("s1_mod_3")
+        s1_mod_3_inst = sub_1.components.find_by_name_or_error("s1_mod_3")
         assert _all_inst_params(s1_mod_3_inst) == {"SUB_VALUE": "18"}
 
     def test_externals_top(self, hierarchy_module: Module):
@@ -422,7 +421,7 @@ class TestKpmFrontendHierarchyExample:
         """
         Check that the top design has all expected connections.
         """
-        design = hierarchy_module.design
+        design = hierarchy_module
         assert design
 
         port_conns = [x for x in design.connections if isinstance(x, PortConnection)]
@@ -443,7 +442,7 @@ class TestKpmFrontendHierarchyExample:
         """
         Check that the counter design has all expected connections.
         """
-        design = counter_module.design
+        design = counter_module
         assert design
 
         port_conns = [x for x in design.connections if isinstance(x, PortConnection)]
@@ -467,7 +466,7 @@ class TestKpmFrontendHierarchyExample:
         """
         Check that the complex_sub design has all expected connections.
         """
-        design = complex_sub_module.design
+        design = complex_sub_module
         assert design
 
         port_conns = [x for x in design.connections if isinstance(x, PortConnection)]
@@ -490,7 +489,7 @@ class TestKpmFrontendHierarchyExample:
         """
         Check that the sub_1 design has all expected connections.
         """
-        design = sub_1_module.design
+        design = sub_1_module
         assert design
 
         port_conns = [x for x in design.connections if isinstance(x, PortConnection)]
@@ -512,7 +511,7 @@ class TestKpmFrontendHierarchyExample:
         """
         Check that the sub_2 design has all expected connections.
         """
-        design = sub_2_module.design
+        design = sub_2_module
         assert design
 
         port_conns = [x for x in design.connections if isinstance(x, PortConnection)]

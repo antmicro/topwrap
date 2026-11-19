@@ -21,13 +21,12 @@ from topwrap.frontend.kpm.common import KpmFrontendParseException
 from topwrap.frontend.kpm.dataflow import KpmDataflowFrontend
 from topwrap.frontend.kpm.frontend import KpmFrontend
 from topwrap.frontend.kpm.specification import KpmSpecificationFrontend
-from topwrap.frontend.yaml.design import DesignDescriptionFrontend
-from topwrap.frontend.yaml.ip_core import IPCoreDescriptionFrontend
+from topwrap.frontend.yaml.module import ModuleDescriptionFrontend
 from topwrap.model.connections import PortDirection, ReferencedPort
 from topwrap.model.hdl_types import Bits, Dimensions
 from topwrap.model.interface import InterfaceDefinition
 from topwrap.model.misc import ElaboratableValue, Identifier
-from topwrap.model.module import Module
+from topwrap.model.module import Implementation, Module
 from topwrap.util import JsonType
 
 from .test_ir_examples import TestIrExamples
@@ -53,32 +52,36 @@ def intf_defs() -> Iterable[InterfaceDefinition]:
 
 class TestKpmSpecificationFrontend:
     @pytest.fixture
-    def ip_cores(self, files: dict[str, JsonType]) -> list[JsonType]:
+    def modules(self, files: dict[str, JsonType]) -> list[JsonType]:
         return list(
-            n for n in files["front_spec"]["nodes"] if n.get("layer", "") == LayerType.IP_CORE.value
+            n for n in files["front_spec"]["nodes"] if n.get("layer", "") == LayerType.MODULE.value
         )
 
+    @pytest.mark.parametrize("module_layer", ["Modules", "IP Cores"])
     def test_known_interfaces(
         self,
         files: dict[str, JsonType],
-        ip_cores: list[JsonType],
+        modules: list[JsonType],
         intf_defs: Iterator[InterfaceDefinition],
+        module_layer: str,
     ):
+        for node in modules:
+            node["layer"] = module_layer
         front = KpmSpecificationFrontend([*intf_defs])
         mods = [*front.parse(files["front_spec"], allow_unknown_intfs=False)]
-        assert len(mods) == len(ip_cores)
+        assert len(mods) == len(modules)
 
-    def test_unknown_interfaces(self, files: dict[str, JsonType], ip_cores: list[JsonType]):
+    def test_unknown_interfaces(self, files: dict[str, JsonType], modules: list[JsonType]):
         front = KpmSpecificationFrontend()
         with pytest.raises(KpmFrontendParseException, match="no such interface"):
             mods = [*front.parse(files["front_spec"], allow_unknown_intfs=False)]
         mods = [*front.parse(files["front_spec"], allow_unknown_intfs=True)]
-        assert len(mods) == len(ip_cores)
+        assert len(mods) == len(modules)
 
     def test_with_graph(
         self,
         files: dict[str, JsonType],
-        ip_cores: list[JsonType],
+        modules: list[JsonType],
         intf_defs: Iterator[InterfaceDefinition],
     ):
         spec, graph = files["front_spec"], files["interconnect_graph"]
@@ -86,9 +89,9 @@ class TestKpmSpecificationFrontend:
 
         front = KpmSpecificationFrontend([*intf_defs])
         mods: list[Module] = [m for m, _ in front.parse(spec, resolve_graphs=True)]
-        assert len(mods) == len(ip_cores) + 1
+        assert len(mods) == len(modules) + 1
         graph_mod = next(m for m in mods if m.id.name == "intr_top")
-        assert len(graph_mod.design.interconnects) == 1
+        assert len(graph_mod.interconnects) == 1
 
 
 class TestKpmDataflowFrontend:
@@ -129,14 +132,14 @@ class TestKpmDataflowFrontend:
     def test_complex(self, files: dict[str, JsonType]):
         front = KpmDataflowFrontend(ALL_MODULES)
         mod, _ = front.parse(files["complex_flow"])
-        assert mod.design is not None
+        assert mod.implementation is Implementation.GENERATED
 
         cout = next(p for p in mod.ports if p.name == "cout")
         assert cout.direction == PortDirection.OUT
         cout = ReferencedPort.external(cout)
-        assert len([*mod.design.connections_with(cout)]) == 0
+        assert len([*mod.connections_with(cout)]) == 0
 
-        debs = [c for c in mod.design.components if c.name == "debouncer"]
+        debs = [c for c in mod.components if c.name == "debouncer"]
         graces = [
             d.parameters[next(p for p in d.module.parameters if p.name == "GRACE")._id].value
             for d in debs
@@ -144,27 +147,27 @@ class TestKpmDataflowFrontend:
         assert len(debs) == 2
         assert "99" in graces and "66" in graces
 
-        soc = next(c for c in mod.design.components if c.name == "SOC")
-        sub = next(c for c in mod.design.components if c.name == "SUB")
-        assert soc.module.design is not None
-        assert sub.module.design is not None
+        soc = next(c for c in mod.components if c.name == "SOC")
+        sub = next(c for c in mod.components if c.name == "SUB")
+        assert soc.module.implementation is Implementation.GENERATED
+        assert sub.module.implementation is Implementation.GENERATED
 
         legport = next(p for p in mod.ports if p.name == "in")
         legport = ReferencedPort.external(legport)
-        [leg] = [*mod.design.connections_with(legport)]
+        [leg] = [*mod.connections_with(legport)]
         assert isinstance(leg, ReferencedPort)
         assert leg.instance == sub
         assert leg.io.name == "legacy_external_type"
 
         unluck = next(p for p in sub.module.ports if p.name == "unlucky_number")
         unluck = ReferencedPort.external(unluck)
-        [elab] = [*sub.module.design.connections_with(unluck)]
+        [elab] = [*sub.module.connections_with(unluck)]
         assert isinstance(elab, ElaboratableValue) and elab.value == "386"
 
-        empty = next(c for c in sub.module.design.components if c.name == "SUBEMPTY")
-        assert empty.module.design is not None
-        subempty = next(c for c in empty.module.design.components if c.name == "SUBEMPTY")
-        assert subempty.module.design is not None
+        empty = next(c for c in sub.module.components if c.name == "SUBEMPTY")
+        assert empty.module.implementation is Implementation.GENERATED
+        subempty = next(c for c in empty.module.components if c.name == "SUBEMPTY")
+        assert subempty.module.implementation is Implementation.GENERATED
 
         [uart] = mod.interfaces
         assert uart.definition.id.name == "wishbone"
@@ -175,15 +178,15 @@ class TestKpmDomainAssignments:
     def domain_graph(self):
         directory = Path("examples/ir_examples/domains")
         modules = [
-            IPCoreDescriptionFrontend().parse_file(directory / path)
+            ModuleDescriptionFrontend().parse_file(directory / path)
             for path in ["cores/sink/reset_sink.yaml", "cores/src/src.yaml"]
         ]
-        design, _ = DesignDescriptionFrontend(modules).parse_file(directory / "top.yaml")
+        design = ModuleDescriptionFrontend(modules).parse_file(directory / "top.yaml")
         spec = KpmSpecificationBackend.default()
         for module in modules:
             spec.add_module(module)
         backend = KpmDataflowBackend(spec.build())
-        graph = backend.represent_design(design)
+        graph = backend.represent_module(design)
         return graph, lambda: KpmDataflowFrontend(modules).parse(backend.build())[0]
 
     def test_duplicate_domain_names(self, domain_graph):

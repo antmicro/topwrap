@@ -498,7 +498,7 @@
               "side": "left"
             }
           ],
-          "name": "SUB0 v0.1 (vendor/libdefault)",
+          "name": "SUB_inner v0.1 (vendor/libdefault)",
           "properties": [],
           "subgraph": "365302ef-cb68-5edd-bad8-7cdaef81c956",
           "twoColumn": true,
@@ -699,7 +699,7 @@
         }
       ],
       "id": "365302ef-cb68-5edd-bad8-7cdaef81c956",
-      "name": "SUB0",
+      "name": "SUB_inner",
       "nodes": [
         {
           "enabledInterfaceGroups": [],
@@ -716,7 +716,7 @@
             {
               "id": "4496624d-204d-4a94-94af-4db1d37e0620",
               "name": "Name",
-              "value": "SUB0"
+              "value": "SUB_inner"
             },
             {
               "id": "4496624d-204d-4a94-94af-4db1d37e0620",
@@ -949,7 +949,7 @@
           "id": "7b610240-d972-4590-985b-4e7f750b6dfd",
           "instanceName": "SUBEMPTY",
           "interfaces": [],
-          "name": "SUBEMPTY0 v0.1 (vendor/libdefault)",
+          "name": "SUBEMPTY_inner v0.1 (vendor/libdefault)",
           "properties": [],
           "subgraph": "91723bde-dba8-5b00-99a1-e0e4149b71ea",
           "twoColumn": true,
@@ -960,7 +960,7 @@
     {
       "connections": [],
       "id": "91723bde-dba8-5b00-99a1-e0e4149b71ea",
-      "name": "SUBEMPTY0",
+      "name": "SUBEMPTY_inner",
       "nodes": [
         {
           "enabledInterfaceGroups": [],
@@ -977,7 +977,7 @@
             {
               "id": "4496624d-204d-4a94-94af-4db1d37e0620",
               "name": "Name",
-              "value": "SUBEMPTY0"
+              "value": "SUBEMPTY_inner"
             },
             {
               "id": "4496624d-204d-4a94-94af-4db1d37e0620",

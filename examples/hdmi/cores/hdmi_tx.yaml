@@ -5,6 +5,7 @@ id:
   library: libdefault
   vendor: vendor
   name: hdmi_tx
+implementation: external
 
 signals:
     in:

@@ -3,6 +3,7 @@ id:
   name: inv_top
   vendor: vendor
   version: '0.1'
+implementation: external
 signals:
   in:
     - {name: clkin}

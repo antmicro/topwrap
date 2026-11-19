@@ -1,5 +1,7 @@
 # Copyright (c) 2025-2026 Antmicro <www.antmicro.com>
 # SPDX-License-Identifier: Apache-2.0
+
+
 import copy
 import re
 from pathlib import Path
@@ -23,9 +25,9 @@ from examples.soc.ir.design import top as soc_top
 from topwrap.backend.generator import InterconnectGenerationError
 from topwrap.backend.sv.backend import GeneratorNotImplementedError, SystemVerilogBackend
 from topwrap.backend.sv.common import serialize_select, serialize_type, sv_varname
-from topwrap.backend.sv.design import Design, _SystemVerilogDesignData
-from topwrap.backend.yaml.common.ip_core_schema import ComplexParameter
-from topwrap.frontend.yaml.design import DesignDescriptionFrontend
+from topwrap.backend.sv.module import _SystemVerilogModuleData
+from topwrap.backend.yaml.common.module_schema import ComplexParameter
+from topwrap.frontend.yaml.module import ModuleDescriptionFrontend
 from topwrap.interconnects.wishbone_rr import WishboneInterconnect, WishboneRRParams
 from topwrap.model.connections import (
     ConstantConnection,
@@ -35,7 +37,6 @@ from topwrap.model.connections import (
     PortDirection,
     ReferencedPort,
 )
-from topwrap.model.design import ModuleInstance
 from topwrap.model.hdl_types import (
     Bit,
     Bits,
@@ -49,8 +50,8 @@ from topwrap.model.hdl_types import (
     has_symbolic_dimensions,
 )
 from topwrap.model.interconnect import Interconnect, InterconnectParams
-from topwrap.model.misc import ElaboratableValue, Identifier, Implementation, Parameter
-from topwrap.model.module import Module
+from topwrap.model.misc import ElaboratableValue, Identifier, Parameter
+from topwrap.model.module import Implementation, Module, ModuleInstance
 
 
 class SlangDiagnosticErrors(BaseException):
@@ -107,20 +108,20 @@ struct packed {
         )
 
 
-class TestSystemVerilogDesignBackend:
+class TestSystemVerilogModuleBackend:
     @pytest.fixture
-    def svdb(self) -> _SystemVerilogDesignData:
-        return _SystemVerilogDesignData()
+    def svdb(self) -> _SystemVerilogModuleData:
+        return _SystemVerilogModuleData()
 
     @pytest.fixture
-    def adv_des(self) -> Design:
-        assert adv_top.design is not None
-        return adv_top.design
+    def adv_des(self) -> Module:
+        assert adv_top.implementation is Implementation.GENERATED
+        return adv_top
 
     @pytest.fixture
-    def inv_des(self) -> Design:
-        assert inv_top.design is not None
-        return inv_top.design
+    def inv_des(self) -> Module:
+        assert inv_top.implementation is Implementation.GENERATED
+        return inv_top
 
     def test_ser_select(self):
         logic = LogicArray(
@@ -168,12 +169,12 @@ class TestSystemVerilogDesignBackend:
         )
 
         assert has_symbolic_dimensions(net_type) is expected
-        assert _SystemVerilogDesignData._type_has_symbolic_dims(net_type) is expected
+        assert _SystemVerilogModuleData._type_has_symbolic_dims(net_type) is expected
 
-    def test_plain_const_conn(self, svdb: _SystemVerilogDesignData):
-        assert intf_top.design is not None
+    def test_plain_const_conn(self, svdb: _SystemVerilogModuleData):
+        assert intf_top.implementation is Implementation.GENERATED
 
-        const_con = intf_top.design.connections.find_by(lambda c: isinstance(c, ConstantConnection))
+        const_con = intf_top.connections.find_by(lambda c: isinstance(c, ConstantConnection))
         assert isinstance(const_con, ConstantConnection)
         svdb.parse_connection(const_con)
         svdb.parse_partial_conns()
@@ -183,7 +184,7 @@ class TestSystemVerilogDesignBackend:
             const_con.target.instance._id: {const_con.target.io.name: const_con.source.value}
         }
 
-    def test_plain_port_conn(self, svdb: _SystemVerilogDesignData, adv_des: Design):
+    def test_plain_port_conn(self, svdb: _SystemVerilogModuleData, adv_des: Module):
         conn = adv_des.connections.find_by(
             lambda c: isinstance(c, PortConnection) and c.source.io.name == "byte"
         )
@@ -195,7 +196,7 @@ class TestSystemVerilogDesignBackend:
         assert conn.target.instance is not None
         assert svdb.port_maps == {conn.target.instance._id: {"byte": f"sseq.{sv_varname('byte')}"}}
 
-    def test_external_const_conn(self, svdb: _SystemVerilogDesignData, adv_des: Design):
+    def test_external_const_conn(self, svdb: _SystemVerilogModuleData, adv_des: Module):
         conn = adv_des.connections[0]
         assert isinstance(conn, ConstantConnection)
 
@@ -204,16 +205,15 @@ class TestSystemVerilogDesignBackend:
 
         assert svdb.assign_map[conn.target.io.name] == conn.source.value
 
-    def test_external_port_conn(self, svdb: _SystemVerilogDesignData, adv_des: Design):
+    def test_external_port_conn(self, svdb: _SystemVerilogModuleData, adv_des: Module):
         ext_in = adv_des.connections.find_by(lambda c: c.target.io.name == "clk")
         assert isinstance(ext_in, PortConnection)
-        assert intf_top.design is not None
-        ext_inout = intf_top.design.connections.find_by(lambda c: c.target.io.name == "ext")
+        assert intf_top.implementation is Implementation.GENERATED
+        ext_inout = intf_top.connections.find_by(lambda c: c.target.io.name == "ext")
         assert isinstance(ext_inout, PortConnection)
         ext_out = adv_des.connections.find_by(
             lambda c: isinstance(c, PortConnection)
-            and c.target
-            == ReferencedPort.external(adv_des.parent.ports.find_by_name_or_error("cow_out"))
+            and c.target == ReferencedPort.external(adv_des.ports.find_by_name_or_error("cow_out"))
         )
         assert isinstance(ext_out, PortConnection)
 
@@ -234,7 +234,7 @@ class TestSystemVerilogDesignBackend:
             f"{serialize_select(ext_out.source.select)}"
         }
 
-    def test_net_creation(self, svdb: _SystemVerilogDesignData, adv_des: Design):
+    def test_net_creation(self, svdb: _SystemVerilogModuleData, adv_des: Module):
         half1 = adv_des.connections[1]
         assert isinstance(half1, PortConnection)
         half2 = adv_des.connections[2]
@@ -260,8 +260,8 @@ class TestSystemVerilogDesignBackend:
 
     @pytest.fixture
     def svdb_and_cons(
-        self, svdb: _SystemVerilogDesignData, adv_des: Design
-    ) -> tuple[_SystemVerilogDesignData, InterfaceConnection, InterfaceConnection]:
+        self, svdb: _SystemVerilogModuleData, adv_des: Module
+    ) -> tuple[_SystemVerilogModuleData, InterfaceConnection, InterfaceConnection]:
         int_con = adv_des.connections.find_by(lambda c: c.target.io.name == "SCI")
         assert isinstance(int_con, InterfaceConnection)
         ext_con = adv_des.connections.find_by(
@@ -277,7 +277,7 @@ class TestSystemVerilogDesignBackend:
 
     def test_intf_independent_signals(
         self,
-        svdb_and_cons: tuple[_SystemVerilogDesignData, InterfaceConnection, InterfaceConnection],
+        svdb_and_cons: tuple[_SystemVerilogModuleData, InterfaceConnection, InterfaceConnection],
     ):
         svdb, int_con, ext_con = svdb_and_cons
 
@@ -298,7 +298,7 @@ class TestSystemVerilogDesignBackend:
 
     def test_intf_sliced_signals(
         self,
-        svdb_and_cons: tuple[_SystemVerilogDesignData, InterfaceConnection, InterfaceConnection],
+        svdb_and_cons: tuple[_SystemVerilogModuleData, InterfaceConnection, InterfaceConnection],
     ):
         svdb, int_con, ext_con = svdb_and_cons
 
@@ -323,7 +323,7 @@ class TestSystemVerilogDesignBackend:
 
     def test_intf_default_value(
         self,
-        svdb_and_cons: tuple[_SystemVerilogDesignData, InterfaceConnection, InterfaceConnection],
+        svdb_and_cons: tuple[_SystemVerilogModuleData, InterfaceConnection, InterfaceConnection],
     ):
         svdb, _, ext_con = svdb_and_cons
 
@@ -336,7 +336,7 @@ class TestSystemVerilogDesignBackend:
         assert esci.signals[sig._id] == slice
         assert svdb.port_maps[ext_con.target.instance._id][slice.io.name] == sig.default.value
 
-    def test_intf_both_external(self, svdb: _SystemVerilogDesignData, adv_des: Design):
+    def test_intf_both_external(self, svdb: _SystemVerilogModuleData, adv_des: Module):
         conn = adv_des.connections.find_by(
             lambda c: isinstance(c, InterfaceConnection)
             and c.target.is_external
@@ -355,7 +355,7 @@ class TestSystemVerilogDesignBackend:
                 assert svdb.assign_map[src] == trg
 
     def test_intf_sliced_external_to_independent_signal_conn(
-        self, svdb: _SystemVerilogDesignData, adv_des: Design
+        self, svdb: _SystemVerilogModuleData, adv_des: Module
     ):
         """Verify that interface signals realized by external ports connected
         to independent interface signals get serialized into the assign map correctly"""
@@ -393,7 +393,7 @@ class TestSystemVerilogDesignBackend:
             OUT_PORT: f"{conn.source.io.name}.{OUT_SIG}",
         }
 
-    def test_plain_inv_port_conn(self, svdb: _SystemVerilogDesignData, inv_des: Design):
+    def test_plain_inv_port_conn(self, svdb: _SystemVerilogModuleData, inv_des: Module):
         conn = inv_des.connections.find_by(
             lambda c: isinstance(c, PortConnection) and c.source.io.name == "rstout"
         )
@@ -407,7 +407,7 @@ class TestSystemVerilogDesignBackend:
             conn.target.instance._id: {"enable": f"~crg.{sv_varname('rstout')}"}
         }
 
-    def test_external_inv_port_conn(self, svdb: _SystemVerilogDesignData, inv_des: Design):
+    def test_external_inv_port_conn(self, svdb: _SystemVerilogModuleData, inv_des: Module):
         ext_conn = inv_des.connections.find_by(
             lambda c: isinstance(c, PortConnection) and c.source.io.name == "val"
         )
@@ -422,32 +422,57 @@ class TestSystemVerilogDesignBackend:
 
 class TestSystemVerilogBackend:
     def test_interface_parameters_with_flattened_external(self, interface_parameter_data: Path):
-        design, _ = DesignDescriptionFrontend().parse_file(
-            interface_parameter_data / "external.yaml"
-        )
-        design.parent.interfaces[0].flatten()
+        design = ModuleDescriptionFrontend().parse_file(interface_parameter_data / "external.yaml")
+        design.interfaces[0].flatten()
 
         backend = SystemVerilogBackend(mod_stubs=True)
-        [output] = backend.serialize(backend.represent(design.parent), combine=True)
+        [output] = backend.serialize(backend.represent(design), combine=True)
         compilation = Compilation()
         compilation.addSyntaxTree(SyntaxTree.fromText(output.content))
         assert not [
             diagnostic for diagnostic in compilation.getAllDiagnostics() if diagnostic.isError()
         ]
 
+    def test_external_structure_is_omitted_from_stubs(self):
+        leaf = Module(id=Identifier(name="leaf"))
+        available = Module(
+            id=Identifier(name="available"),
+            components=[ModuleInstance(name="u", module=leaf)],
+        )
+
+        output = SystemVerilogBackend(mod_stubs=True, desc_comms=False).represent(available)
+        assert {item.name for item in output.modules} == {"available", "leaf"}
+        stub = next(item for item in output.modules if item.name == "available")
+        assert "leaf" not in stub.content
+        assert len(available.components) == 1
+
     def test_multidimensional_port_from_yaml(self):
         design_yaml = """
-            name: top
-            external:
-              ports:
-                in:
-                  - name: in_arr
-                    bound: [[1, 0], [7, 0], [3, 0]]
-        """
+id:
+  name: top
+  vendor: vendor
+  library: libdefault
+  version: '0.1'
+signals:
+  in:
+  - name: in_arr
+    bound:
+    - - '1'
+      - '0'
+    - - '7'
+      - '0'
+    - - '3'
+      - '0'
+structure:
+  ips: {}
+  connections:
+    ports: {}
+    interfaces: {}
+"""
 
-        design, _ = DesignDescriptionFrontend().parse_str(design_yaml)
+        design = ModuleDescriptionFrontend().parse_str(design_yaml)
         backend = SystemVerilogBackend(desc_comms=False)
-        [output] = backend.serialize(backend.represent(design.parent), combine=True)
+        [output] = backend.serialize(backend.represent(design), combine=True)
 
         assert (
             "module top (\n    input logic [1:0][7:0][3:0] in_arr\n);\n\nendmodule\n"
@@ -462,9 +487,9 @@ class TestSystemVerilogBackend:
     def test_repr_package(self):
         back = SystemVerilogBackend(desc_comms=False)
 
-        assert adv_top.design is not None
+        assert adv_top.implementation is Implementation.GENERATED
         cow = (
-            adv_top.design.components.find_by_name_or_error("proc")
+            adv_top.components.find_by_name_or_error("proc")
             .module.ports.find_by_name_or_error("cows")
             .type
         )
@@ -505,8 +530,8 @@ endpackage
     def test_repr_intf(self):
         back = SystemVerilogBackend(desc_comms=False)
 
-        assert intf_top.design is not None
-        comp = intf_top.design.components.find_by_name_or_error("receiver").module.interfaces[0]
+        assert intf_top.implementation is Implementation.GENERATED
+        comp = intf_top.components.find_by_name_or_error("receiver").module.interfaces[0]
         out = back.represent_interface(comp.definition).content
 
         assert (
@@ -591,16 +616,15 @@ endinterface
         module = Module(
             id=Identifier(name=""),
             ports=ports,
-            design=Design(
-                interconnects=[
-                    UnImplementedGeneratorInterconnect(
-                        name="UnImplementedGeneratorInterconnect",
-                        clock=ReferencedPort(io=ports[0]),
-                        reset=ReferencedPort(io=ports[1]),
-                        params=InterconnectParams(),
-                    )
-                ]
-            ),
+            implementation=Implementation.GENERATED,
+            interconnects=[
+                UnImplementedGeneratorInterconnect(
+                    name="UnImplementedGeneratorInterconnect",
+                    clock=ReferencedPort(io=ports[0]),
+                    reset=ReferencedPort(io=ports[1]),
+                    params=InterconnectParams(),
+                )
+            ],
         )
         backend = SystemVerilogBackend()
         with pytest.raises(GeneratorNotImplementedError):
@@ -628,8 +652,8 @@ endinterface
 
     def test_interconnect_name_clash(self):
         top = copy.deepcopy(intr_top)
-        assert top.design is not None
-        [interconnect] = top.design.interconnects
+        assert top.implementation is Implementation.GENERATED
+        [interconnect] = top.interconnects
         external = next(
             reference.resolve().io
             for reference in interconnect.managers
@@ -666,7 +690,7 @@ endinterface
         inner_module = Module(
             id=Identifier(name="inner"),
             ports=inner_ports,
-            design=Design(),
+            implementation=Implementation.GENERATED,
         )
         inner_inst = ModuleInstance(name="xinner", module=inner_module)
 
@@ -687,23 +711,22 @@ endinterface
         outer_module = Module(
             id=Identifier(name="outer"),
             ports=outer_ports,
-            design=Design(
-                components=[inner_inst],
-                connections=[
-                    ConstantConnection(
-                        ElaboratableValue("5"),
-                        ReferencedPort(io=inner_ports[0], instance=inner_inst),
-                    ),
-                    ConstantConnection(
-                        ElaboratableValue("6"),
-                        ReferencedPort(io=inner_ports[3], instance=inner_inst),
-                    ),
-                    PortConnection(
-                        ReferencedPort.external(outer_ports[0]),
-                        ReferencedPort(io=inner_ports[2], instance=inner_inst),
-                    ),
-                ],
-            ),
+            implementation=Implementation.GENERATED,
+            components=[inner_inst],
+            connections=[
+                ConstantConnection(
+                    ElaboratableValue("5"),
+                    ReferencedPort(io=inner_ports[0], instance=inner_inst),
+                ),
+                ConstantConnection(
+                    ElaboratableValue("6"),
+                    ReferencedPort(io=inner_ports[3], instance=inner_inst),
+                ),
+                PortConnection(
+                    ReferencedPort.external(outer_ports[0]),
+                    ReferencedPort(io=inner_ports[2], instance=inner_inst),
+                ),
+            ],
         )
 
         backend = SystemVerilogBackend(desc_comms=False)
@@ -745,28 +768,26 @@ endmodule
         inner_module = Module(
             id=Identifier(name="inner"),
             ports=inner_ports,
-            design=Design(
-                interconnects=[
-                    WishboneInterconnect(
-                        name="my_wb_interconnect_name",
-                        clock=ReferencedPort(io=inner_ports[0]),
-                        reset=ReferencedPort(io=inner_ports[1]),
-                        params=WishboneRRParams(
-                            data_width=ElaboratableValue(32),
-                            addr_width=ElaboratableValue(30),
-                            granularity=8,
-                            features=[],
-                        ),
+            implementation=Implementation.GENERATED,
+            interconnects=[
+                WishboneInterconnect(
+                    name="my_wb_interconnect_name",
+                    clock=ReferencedPort(io=inner_ports[0]),
+                    reset=ReferencedPort(io=inner_ports[1]),
+                    params=WishboneRRParams(
+                        data_width=ElaboratableValue(32),
+                        addr_width=ElaboratableValue(30),
+                        granularity=8,
+                        features=[],
                     ),
-                ],
-            ),
+                ),
+            ],
         )
         inner_inst = ModuleInstance(name="inner", module=inner_module)
         outer_module = Module(
             id=Identifier(name="outer"),
-            design=Design(
-                components=[inner_inst],
-            ),
+            implementation=Implementation.GENERATED,
+            components=[inner_inst],
         )
 
         backend = SystemVerilogBackend(desc_comms=False)
@@ -811,7 +832,8 @@ endmodule
         )
         top = Module(
             id=Identifier(name="parameter_order_top"),
-            design=Design(components=[instance]),
+            implementation=Implementation.GENERATED,
+            components=[instance],
         )
 
         output = SystemVerilogBackend(desc_comms=False).represent(top)
@@ -852,7 +874,7 @@ endmodule
             line.strip().split("(")[0] for line in connections.splitlines() if line.strip()
         ] == [f".{name}" for name in ["clk", "first_r_port_had_funny_name", *expected_ports[2:]]]
 
-    def test_ipcore_complex_parameter(self):
+    def test_module_complex_parameter(self):
         child_module = Module(
             id=Identifier(name="simply_complex_module"),
             parameters=[
@@ -862,9 +884,8 @@ endmodule
             ],
         )
 
-        top = Module(id=Identifier(name="top"), design=Design())
-        assert top.design
-        top.design.add_component(
+        top = Module(id=Identifier(name="top"), implementation=Implementation.GENERATED)
+        top.add_component(
             ModuleInstance(
                 name="simply_complex_instance",
                 module=child_module,

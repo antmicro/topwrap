@@ -9,11 +9,10 @@ from topwrap.model.connections import (
     ReferencedInterface,
     ReferencedPort,
 )
-from topwrap.model.design import Design, ModuleInstance
 from topwrap.model.hdl_types import Bits, Dimensions
 from topwrap.model.interface import Interface, InterfaceMode
 from topwrap.model.misc import ElaboratableValue, Identifier
-from topwrap.model.module import Module
+from topwrap.model.module import Implementation, Module, ModuleInstance
 
 from ...SoC_AXI.ir.axi import interconnect_axi
 
@@ -151,25 +150,24 @@ top = Module(
         top_first_awaddr,
     ],
     interfaces=[top_first, top_second],
-    design=Design(
-        components=[device],
-        connections=[
-            InterfaceConnection(
-                source=ReferencedInterface.external(top_first),
-                target=ReferencedInterface(instance=device, io=first),
-            ),
-            InterfaceConnection(
-                source=ReferencedInterface.external(top_second),
-                target=ReferencedInterface(instance=device, io=second),
-            ),
-            PortConnection(
-                source=ReferencedPort.external(top_clk),
-                target=ReferencedPort(instance=device, io=clk),
-            ),
-            PortConnection(
-                source=ReferencedPort.external(top_first_r_port_had_funny_name),
-                target=ReferencedPort(instance=device, io=first_r_port_had_funny_name),
-            ),
-        ],
-    ),
+    implementation=Implementation.GENERATED,
+    components=[device],
+    connections=[
+        InterfaceConnection(
+            source=ReferencedInterface.external(top_first),
+            target=ReferencedInterface(instance=device, io=first),
+        ),
+        InterfaceConnection(
+            source=ReferencedInterface.external(top_second),
+            target=ReferencedInterface(instance=device, io=second),
+        ),
+        PortConnection(
+            source=ReferencedPort.external(top_clk),
+            target=ReferencedPort(instance=device, io=clk),
+        ),
+        PortConnection(
+            source=ReferencedPort.external(top_first_r_port_had_funny_name),
+            target=ReferencedPort(instance=device, io=first_r_port_had_funny_name),
+        ),
+    ],
 )

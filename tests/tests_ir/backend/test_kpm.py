@@ -25,9 +25,8 @@ from topwrap.backend.kpm.common import Metanode
 from topwrap.backend.kpm.dataflow import KpmDataflowBackend
 from topwrap.backend.kpm.specification import KpmSpecificationBackend
 from topwrap.model.connections import ConstantConnection, Port, PortDirection, ReferencedPort
-from topwrap.model.design import ModuleInstance
 from topwrap.model.misc import ElaboratableValue, Identifier
-from topwrap.model.module import Design, Module
+from topwrap.model.module import Implementation, Module, ModuleInstance
 
 
 class TestKpmSpecificationBackend:
@@ -111,13 +110,11 @@ class TestKpmDataflowBackend:
         out = back.build()
         return KpmDataflowBackend(out)
 
-    @pytest.mark.parametrize(
-        "top", [simp_top.design, intf_top.design, intr_top.design, hier_top.design, adv_top.design]
-    )
-    def test_ir_examples(self, instance: KpmDataflowBackend, top: Design):
-        instance.represent_design(top)
+    @pytest.mark.parametrize("top", [simp_top, intf_top, intr_top, hier_top, adv_top])
+    def test_ir_examples(self, instance: KpmDataflowBackend, top: Module):
+        instance.represent_module(top)
         instance.build()
-        instance.represent_design(top, depth=-1)
+        instance.represent_module(top, depth=-1)
         instance.build()
 
     def test_constants_dedup(self, instance: KpmDataflowBackend):
@@ -128,7 +125,7 @@ class TestKpmDataflowBackend:
         bbox = Module(
             id=Identifier(name="bbox"),
             ports=bbox_exts,
-            design=Design(),
+            implementation=Implementation.GENERATED,
         )
         bbox_inst = ModuleInstance(name="bbox", module=bbox)
 
@@ -139,42 +136,40 @@ class TestKpmDataflowBackend:
         sub = Module(
             id=Identifier(name="sub"),
             ports=sub_exts,
-            design=Design(
-                components=[bbox_inst],
-                connections=[
-                    ConstantConnection(
-                        source=ElaboratableValue("0"),
-                        target=ReferencedPort(instance=bbox_inst, io=bbox_exts[0]),
-                    ),
-                    ConstantConnection(
-                        source=ElaboratableValue("0"),
-                        target=ReferencedPort(instance=bbox_inst, io=bbox_exts[1]),
-                    ),
-                ],
-            ),
+            implementation=Implementation.GENERATED,
+            components=[bbox_inst],
+            connections=[
+                ConstantConnection(
+                    source=ElaboratableValue("0"),
+                    target=ReferencedPort(instance=bbox_inst, io=bbox_exts[0]),
+                ),
+                ConstantConnection(
+                    source=ElaboratableValue("0"),
+                    target=ReferencedPort(instance=bbox_inst, io=bbox_exts[1]),
+                ),
+            ],
         )
         sub_inst = ModuleInstance(name="sub", module=sub)
 
         top = Module(
             id=Identifier(name="top"),
             ports=[],
-            design=Design(
-                components=[sub_inst],
-                connections=[
-                    ConstantConnection(
-                        source=ElaboratableValue("0"),
-                        target=ReferencedPort(instance=sub_inst, io=sub_exts[0]),
-                    ),
-                    ConstantConnection(
-                        source=ElaboratableValue("0"),
-                        target=ReferencedPort(instance=sub_inst, io=sub_exts[1]),
-                    ),
-                ],
-            ),
+            implementation=Implementation.GENERATED,
+            components=[sub_inst],
+            connections=[
+                ConstantConnection(
+                    source=ElaboratableValue("0"),
+                    target=ReferencedPort(instance=sub_inst, io=sub_exts[0]),
+                ),
+                ConstantConnection(
+                    source=ElaboratableValue("0"),
+                    target=ReferencedPort(instance=sub_inst, io=sub_exts[1]),
+                ),
+            ],
         )
 
-        assert top.design
-        instance.represent_design(top.design, depth=-1)
+        assert top.implementation is Implementation.GENERATED
+        instance.represent_module(top, depth=-1)
         flow = instance.build()
 
         top_graph = flow["graphs"][0]
@@ -191,8 +186,8 @@ class TestKpmDataflowBackend:
 
 class TestCombined:
     def test_output_independent_of_uuid_order(self, monkeypatch: pytest.MonkeyPatch):
-        top = Module(id=Identifier("wrapper"), design=Design())
-        top.design.add_component(ModuleInstance(name="inner", module=intf_top))
+        top = Module(id=Identifier("wrapper"), implementation=Implementation.GENERATED)
+        top.add_component(ModuleInstance(name="inner", module=intf_top))
 
         outputs = []
         for descending in (False, True):

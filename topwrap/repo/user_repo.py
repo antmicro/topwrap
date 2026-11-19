@@ -11,18 +11,17 @@ import marshmallow
 import marshmallow_dataclass
 from typing_extensions import override
 
-from topwrap.backend.yaml.backend import IpCoreDescriptionBackend
+from topwrap.backend.yaml.backend import ModuleDescriptionBackend
 from topwrap.backend.yaml.common.interface_schema import (
     InterfaceDefinitionDescription,
 )
-from topwrap.backend.yaml.common.ip_core_schema import IPCoreDescription
 from topwrap.backend.yaml.interface import InterfaceDefinitionDescriptionBackend
 from topwrap.common_serdes import (
     ResourcePathT,
 )
 from topwrap.frontend.automatic import FrontendRegistry
 from topwrap.frontend.yaml.interface import InterfaceDefinitionDescriptionFrontend
-from topwrap.frontend.yaml.ip_core import IPCoreDescriptionFrontend
+from topwrap.frontend.yaml.module import ModuleDescriptionFrontend
 from topwrap.model.interface import InterfaceDefinition
 from topwrap.model.module import Module
 from topwrap.repo.repo import Repo
@@ -64,9 +63,8 @@ class Core(Resource):
         if isinstance(self.top_or_source_yaml, Module):
             return self.top_or_source_yaml
         else:
-            ip_core_desc = IPCoreDescription.load(self.top_or_source_yaml)
-            self.top_or_source_yaml = IPCoreDescriptionFrontend().parse(
-                self.top_or_source_yaml, ip_core_desc
+            self.top_or_source_yaml = ModuleDescriptionFrontend().parse_file(
+                self.top_or_source_yaml
             )
 
         return self.top_or_source_yaml
@@ -85,7 +83,7 @@ class CoreHandler(ResourceHandler[Core]):
         core_dir = repo_path / self._cores_rel_dir / res.name
         core_dir.mkdir(parents=True, exist_ok=True)
 
-        backend = IpCoreDescriptionBackend()
+        backend = ModuleDescriptionBackend(include_structure=False)
         representation = backend.represent(res.top)
         output_info = next(backend.serialize(representation))
 

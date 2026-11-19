@@ -167,7 +167,7 @@ def _eval_param(
 def resolve_ops(
     val: Union[str, int, Dict[str, Any]], params: Dict[str, Any], simpleeval_instance: SimpleEval
 ):
-    """Get 'val' representation, that will be used in ip core yaml
+    """Get 'val' representation, that will be used in module YAML
 
     :param val: expression gathered from HdlConvertor data.
     It contains nested dicts of operations.

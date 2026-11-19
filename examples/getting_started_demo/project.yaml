@@ -1,24 +1,26 @@
-ips:
-  simple_core_1:
-    file: cores/simple_core_1.yaml
-  simple_core_2:
-    file: cores/simple_core_2.yaml
-
-connections:
-  ports:
+id: vendor:libdefault:top:0.1
+signals:
+  in:
+  - name: clk
+  - name: rst
+  out:
+  - name: Output_y
+  - name: Output_c
+structure:
+  ips:
     simple_core_1:
-      clk: clk
-      rst: rst
+      file: cores/simple_core_1.yaml
     simple_core_2:
-      a: [simple_core_1, z]
-      c: Output_c
-      y: Output_y
-
-external:
-  ports:
-    in:
-      - clk
-      - rst
-    out:
-      - Output_c
-      - Output_y
+      file: cores/simple_core_2.yaml
+  connections:
+    ports:
+      simple_core_1:
+        clk: clk
+        rst: rst
+      simple_core_2:
+        a:
+        - simple_core_1
+        - z
+        c: Output_c
+        y: Output_y
+    interfaces: {}

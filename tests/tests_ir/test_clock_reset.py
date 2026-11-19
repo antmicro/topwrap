@@ -15,16 +15,16 @@ from topwrap.model.connections import (
     Reset,
     ResetPolarity,
 )
-from topwrap.model.design import (
+from topwrap.model.interface import Interface, InterfaceMode
+from topwrap.model.misc import Identifier
+from topwrap.model.module import (
     ClockDomain,
-    Design,
-    DesignDomainException,
+    Implementation,
+    Module,
+    ModuleDomainException,
     ModuleInstance,
     ResetDomain,
 )
-from topwrap.model.interface import Interface, InterfaceMode
-from topwrap.model.misc import Identifier
-from topwrap.model.module import Module
 
 ports1 = [
     Port(name="clk", direction=PortDirection.IN),
@@ -70,11 +70,11 @@ class TestClockReset:
             resets={rst1._id: rst_dom},
         )
 
-        mod.design = des = Design(
-            components=[mod1inst],
-            clock_domains=[clk_dom],
-            reset_domains=[rst_dom],
-        )
+        des = mod
+        des.implementation = Implementation.GENERATED
+        des.add_component(mod1inst)
+        des.add_clock_domain(clk_dom)
+        des.add_reset_domain(rst_dom)
 
         des.lower_domains()
 
@@ -104,11 +104,11 @@ class TestClockReset:
             resets={rst1._id: rst_dom},
         )
 
-        mod.design = des = Design(
-            components=[mod1inst],
-            clock_domains=[clk_dom],
-            reset_domains=[rst_dom],
-        )
+        des = mod
+        des.implementation = Implementation.GENERATED
+        des.add_component(mod1inst)
+        des.add_clock_domain(clk_dom)
+        des.add_reset_domain(rst_dom)
 
         des.lower_domains()
 
@@ -137,14 +137,14 @@ class TestClockReset:
             resets={rst1._id: rst_dom},
         )
 
-        mod.design = des = Design(
-            components=[mod1inst],
-            clock_domains=[clk_dom],
-            reset_domains=[rst_dom],
-        )
+        des = mod
+        des.implementation = Implementation.GENERATED
+        des.add_component(mod1inst)
+        des.add_clock_domain(clk_dom)
+        des.add_reset_domain(rst_dom)
 
         with pytest.raises(
-            DesignDomainException, match="is connected to asynchronous reset domain"
+            ModuleDomainException, match="is connected to asynchronous reset domain"
         ):
             des.lower_domains()
 
@@ -174,13 +174,14 @@ class TestClockReset:
             resets={rst1._id: rst_dom},
         )
 
-        mod.design = des = Design(
-            components=[mod1inst],
-            clock_domains=[clk1_dom, clk2_dom],
-            reset_domains=[rst_dom],
-        )
+        des = mod
+        des.implementation = Implementation.GENERATED
+        des.add_component(mod1inst)
+        des.add_clock_domain(clk1_dom)
+        des.add_clock_domain(clk2_dom)
+        des.add_reset_domain(rst_dom)
 
-        with pytest.raises(DesignDomainException, match="which is synchronous to clock domain"):
+        with pytest.raises(ModuleDomainException, match="which is synchronous to clock domain"):
             des.lower_domains()
 
     def test_intf_cdc(self):
@@ -255,16 +256,18 @@ class TestClockReset:
             clocks={dst_clk._id: clk2_dom},
         )
 
-        top.design = des = Design(
-            components=[src_inst, dst_inst],
-            connections=[
-                InterfaceConnection(
-                    source=ReferencedInterface(io=src.interfaces[0], instance=src_inst),
-                    target=ReferencedInterface(io=dst.interfaces[0], instance=dst_inst),
-                ),
-            ],
-            clock_domains=[clk1_dom, clk2_dom],
+        des = top
+        des.implementation = Implementation.GENERATED
+        des.add_component(src_inst)
+        des.add_component(dst_inst)
+        des.add_connection(
+            InterfaceConnection(
+                source=ReferencedInterface(io=src.interfaces[0], instance=src_inst),
+                target=ReferencedInterface(io=dst.interfaces[0], instance=dst_inst),
+            )
         )
+        des.add_clock_domain(clk1_dom)
+        des.add_clock_domain(clk2_dom)
 
-        with pytest.raises(DesignDomainException, match="crosses clock domains"):
+        with pytest.raises(ModuleDomainException, match="crosses clock domains"):
             des.lower_domains()

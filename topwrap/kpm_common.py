@@ -14,8 +14,8 @@ from topwrap.backend.kpm.common import (
     Positions,
 )
 from topwrap.hdl_parsers_utils import PortDirection
-from topwrap.model.design import Design
 from topwrap.model.misc import Identifier
+from topwrap.model.module import Module
 from topwrap.util import UnreachableError
 
 from .util import JsonType
@@ -49,7 +49,7 @@ class RPCparams:
     port: int
     specification: JsonType
     build_dir: Path
-    design: Optional[Design]
+    design: Optional[Module]
     extra_yamls: list[Path]
     positions: dict[Identifier, Positions]
     design_path: Optional[Path] = None

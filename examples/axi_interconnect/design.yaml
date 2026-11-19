@@ -1,39 +1,40 @@
-name: axi_interconnect_example
-
-ips:
-  subordinator_axi:
-    file: repo[axi_example_repo]:subordinator_axi
-  manager_axi:
-    file: repo[axi_example_repo]:manager_axi
-
-connections:
-  ports:
+id:
+  name: axi_interconnect_example
+  vendor: vendor
+  library: libdefault
+  version: '0.1'
+signals:
+  in:
+  - name: clk
+  - name: rst
+structure:
+  ips:
     subordinator_axi:
-      clk: clk
-      rst: rst
+      file: repo[axi_example_repo]:subordinator_axi
     manager_axi:
-      clk: clk
-      rst: rst
-
-interconnects:
-  axi_interconnect:
-    type: AXI
-    clock: clk
-    reset: rst
-    params:
-      atop: False
-    managers:
-      manager_axi:
-        example_iface:
-          id_width: 3
-    subordinates:
+      file: repo[axi_example_repo]:manager_axi
+  connections:
+    ports:
       subordinator_axi:
-        example_iface:
-          address: 0x0
-          size: 0x1000
-
-external:
-  ports:
-    in:
-      - clk
-      - rst
+        clk: clk
+        rst: rst
+      manager_axi:
+        clk: clk
+        rst: rst
+    interfaces: {}
+  interconnects:
+    axi_interconnect:
+      type: AXI
+      clock: clk
+      reset: rst
+      params:
+        atop: false
+      managers:
+        manager_axi:
+          example_iface:
+            id_width: 3
+      subordinates:
+        subordinator_axi:
+          example_iface:
+            address: 0
+            size: 4096

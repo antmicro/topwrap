@@ -12,9 +12,8 @@ from topwrap.model.connections import (
     ReferencedInterface,
     ReferencedPort,
 )
-from topwrap.model.design import Design, ModuleInstance
 from topwrap.model.misc import ElaboratableValue, Identifier
-from topwrap.model.module import Module
+from topwrap.model.module import Implementation, Module, ModuleInstance
 
 from .crg import crg
 from .mem import mem
@@ -49,7 +48,10 @@ extp = [
     Port(name="serial_tx", direction=PortDirection.OUT),
 ]
 
-design = Design(
+top = Module(
+    id=Identifier(name="simple_soc"),
+    ports=extp,
+    implementation=Implementation.GENERATED,
     components=[inst_mem_data, inst_mem_instr, inst_uart, inst_cpu, inst_crg],
     connections=[
         PortConnection(
@@ -135,10 +137,4 @@ design = Design(
             },
         )
     ],
-)
-
-top = Module(
-    id=Identifier(name="simple_soc"),
-    ports=extp,
-    design=design,
 )

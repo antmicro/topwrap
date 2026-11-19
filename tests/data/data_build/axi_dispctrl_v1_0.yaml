@@ -5,6 +5,7 @@ id:
   library: libdefault
   vendor: vendor
   name: axi_dispctrl_v1_0
+implementation: external
 
 parameters:
   C_S_AXIS_TDATA_WIDTH: 32
@@ -13,10 +14,7 @@ parameters:
 
 interfaces:
     AXI_s0:
-        type:
-            name: axi4
-            vendor: vendor
-            library: libdefault
+        type: vendor:libdefault:axi4:0.1
         mode: subordinate
         signals:
             in:
@@ -42,10 +40,7 @@ interfaces:
                 rvalid: s00_axi_rvalid
 
     AXIS_s0:
-        type:
-            name: axi4stream
-            vendor: vendor
-            library: libdefault
+        type: vendor:libdefault:axi4stream:0.1
         mode: subordinate
         signals:
             in:

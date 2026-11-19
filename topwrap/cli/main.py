@@ -37,7 +37,7 @@ from topwrap.plugin.steps import (
     InterfaceFlattenTransformation,
     KpmSpecificationOutputStage,
     Transformation,
-    YamlIpOutputStage,
+    YamlDeclarationOutputStage,
 )
 from topwrap.repo.files import DEFAULT_GIT_CACHE_DIR
 from topwrap.util import JsonType, get_config
@@ -82,7 +82,7 @@ def generate_main(
     flatten_interfaces: bool = False,
     skip_validation: bool = False,
 ):
-    """Generate SystemVerilog from a top design YAML file.
+    """Generate SystemVerilog from a top-module YAML file.
 
     Parameters
     ----------
@@ -167,7 +167,7 @@ def extract_main(
     output: Optional[Path] = None,
     iface_compliance: bool = False,
 ):
-    """Generate YAML IP description from a design file.
+    """Generate YAML module description from a design file.
 
     Parameters
     ----------
@@ -194,10 +194,12 @@ def extract_main(
     outdir = OutputDir(build_dir, gensrc_dir)
 
     try:
-        pipeline = BuildPipeline.yaml_design_ip_pipeline(output)
+        pipeline = BuildPipeline.yaml_declaration_pipeline(output)
         pipeline.run_files([], design, outdir)
         [ip_stage] = pipeline.outputs
-        print(f"Saved IP file to {cast(YamlIpOutputStage, ip_stage).written_path}")
+        print(
+            f"Saved module declaration to {cast(YamlDeclarationOutputStage, ip_stage).written_path}"
+        )
     except BuildException as e:
         logger.error(f"{e}")
         sys.exit(1)
@@ -368,7 +370,7 @@ class KPM:
                         port,
                         spec,
                         build_dir,
-                        ctx.top_module.design if ctx.top_module else None,
+                        ctx.top_module,
                         list(yamlfiles),
                         ctx.positions,
                         design,

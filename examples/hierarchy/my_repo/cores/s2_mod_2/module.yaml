@@ -2,6 +2,7 @@ id:
   library: libdefault
   name: s2_mod_2
   vendor: vendor
+implementation: external
 signals:
   in:
   - {name: cs_s2_mint_in_1}

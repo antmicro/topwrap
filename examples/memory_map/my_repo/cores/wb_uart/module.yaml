@@ -2,6 +2,7 @@ id:
   library: libdefault
   name: wb_uart
   vendor: vendor
+implementation: external
 interfaces:
   csr_wishbone:
     size: 0x1000
@@ -20,10 +21,7 @@ interfaces:
         ack: {name: csr_wishbone_ack}
         dat_r: {bound: ['31', '0'], name: csr_wishbone_miso}
         err: {name: csr_wishbone_err}
-    type:
-      name: wishbone
-      vendor: vendor
-      library: libdefault
+    type: vendor:libdefault:wishbone:0.1
 signals:
   in:
   - {name: csr_wishbone_cyc}

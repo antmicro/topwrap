@@ -3,6 +3,7 @@ id:
   name: sink
   vendor: vendor
   version: '0.1'
+implementation: external
 resets:
   rst_h1:
     polarity: active high

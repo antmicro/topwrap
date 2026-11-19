@@ -22,14 +22,14 @@ from typing_extensions import NotRequired
 from topwrap.backend.backend import BackendOutputInfo
 from topwrap.backend.kpm.backend import KpmBackend
 from topwrap.backend.yaml.backend import (
-    IpCoreDescriptionBackend,
+    ModuleDescriptionBackend,
 )
 from topwrap.model.misc import Identifier, QuerableView
 from topwrap.plugin.pipeline import BuildPipeline, OutputDir
 from topwrap.plugin.steps import (
     KpmDataflowOutputStage,
     KpmSpecificationOutputStage,
-    YamlDesignOutputStage,
+    YamlModuleOutputStage,
 )
 from topwrap.util import JsonType
 
@@ -129,7 +129,7 @@ class RPCMethods:
 
         out_des, _ = cast(
             tuple[BackendOutputInfo, Optional[BackendOutputInfo]],
-            ctx.outputs[YamlDesignOutputStage.name],
+            ctx.outputs[YamlModuleOutputStage.name],
         )
 
         basename = (
@@ -192,7 +192,7 @@ class RPCMethods:
 
         spec = cast(JsonType, ctx.outputs[KpmSpecificationOutputStage.name])
         flow = cast(JsonType, ctx.outputs[KpmDataflowOutputStage.name])
-        self.design = ctx.top_module.design
+        self.design = ctx.top_module
         self.specification = spec
         self.positions.update(pipeline.ctx.positions)
 
@@ -219,7 +219,7 @@ class RPCMethods:
             self.initial_load = False
 
             backend = KpmBackend(depth=-1, positions=self.positions)
-            output = backend.represent(self.design.parent)
+            output = backend.represent(self.design)
 
             if self.client is None:
                 logging.debug("The client to send request to is not defined")
@@ -317,7 +317,7 @@ class RPCMethods:
 
         out_des, out_pos = cast(
             tuple[BackendOutputInfo, BackendOutputInfo],
-            ctx.outputs[YamlDesignOutputStage.name],
+            ctx.outputs[YamlModuleOutputStage.name],
         )
 
         if out_pos is not None:
@@ -459,7 +459,7 @@ class RPCMethods:
 
         module = QuerableView(list(ctx.all_modules)).find_by_id_or_error(id)
 
-        backend = IpCoreDescriptionBackend()
+        backend = ModuleDescriptionBackend()
 
         repr = backend.represent(module)
         out = next(backend.serialize(repr))
@@ -486,7 +486,7 @@ class RPCMethods:
 
         out, _ = cast(
             tuple[BackendOutputInfo, Optional[BackendOutputInfo]],
-            ctx.outputs[YamlDesignOutputStage.name],
+            ctx.outputs[YamlModuleOutputStage.name],
         )
 
         flow_b64encoded = b64encode(out.content.encode("utf-8")).decode("utf-8")

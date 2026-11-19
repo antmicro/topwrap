@@ -13,7 +13,7 @@ from typing import Annotated, List, Optional, Tuple
 from cyclopts import Parameter
 from cyclopts.types import ExistingFile
 
-from topwrap.backend.yaml.backend import IpCoreDescriptionBackend
+from topwrap.backend.yaml.backend import ModuleDescriptionBackend
 from topwrap.backend.yaml.interface import InterfaceDefinitionDescriptionBackend
 from topwrap.cli import cli, load_interfaces_from_repos, load_modules_from_repos
 from topwrap.frontend.frontend import FrontendApproach
@@ -144,7 +144,7 @@ def package_main(
     frontend_approach: FrontendApproach = FrontendApproach.STRICT,
 ):
     """Package a single IP module parsed from its HDL sources into a Topwrap
-    IP description YAML.
+    module description YAML.
 
     ``SOURCES`` may interleave source files with ``+incdir+<dir>`` and
     ``+define+<name>[=<value>]`` arguments, the way other EDA tools accept
@@ -185,7 +185,7 @@ def package_main(
         ``vendor_library_name_version`` identifier. Required when the given
         sources define more than one module.
     lib
-        Also write a CAPI2 ``.core`` file next to the IP description YAML,
+        Also write a CAPI2 ``.core`` file next to the module description YAML,
         so the two together can be registered with ``topwrap library add``.
     copy
         Copy sources and include directories outside the output directory into it.
@@ -246,7 +246,7 @@ def package_main(
             version=parsed.version or "0.1",
         )
 
-    backend = IpCoreDescriptionBackend()
+    backend = ModuleDescriptionBackend(include_structure=False)
     representation = backend.represent(module)
     module_yaml = next(backend.serialize(representation))
 

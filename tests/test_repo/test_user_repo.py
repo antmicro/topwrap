@@ -4,6 +4,7 @@
 from pathlib import Path
 
 import pytest
+import yaml
 
 from examples.ir_examples.modules import (
     adv_top,
@@ -17,7 +18,7 @@ from topwrap.config import ConfigManager
 from topwrap.model.connections import PortDirection
 from topwrap.model.interface import InterfaceDefinition
 from topwrap.model.misc import Identifier
-from topwrap.model.module import Module
+from topwrap.model.module import Implementation, Module, ModuleInstance
 from topwrap.repo.user_repo import (
     Core,
     CoreHandler,
@@ -107,6 +108,21 @@ class TestCoreResouce:
 
 
 class TestCoreHandler:
+    @pytest.mark.parametrize("implementation", list(Implementation))
+    def test_save_core_omits_internals(self, fs, implementation):
+        leaf = Module(id=Identifier(name="leaf"))
+        top = Module(
+            id=Identifier(name="top"),
+            implementation=implementation,
+            components=[ModuleInstance(name="u", module=leaf)],
+        )
+        repo_path = Path("repo")
+        CoreHandler().save(Core("top", top), repo_path)
+
+        description = yaml.safe_load((repo_path / "cores/top/module.yaml").read_text())
+        assert "structure" not in description
+        assert description["implementation"] == "external"
+
     def test_save(self, fs):
         repo_path = Path("repo")
         irs = [

@@ -1,10 +1,11 @@
-name: no_reset_domain
-vendor: antmicro.com
-library: examples
-
-ips:
-  sink:
-    file: repo[repo]:reset_sink
-    resets:
-      rst_fst: default
-      rst_snd: default
+id:
+  name: no_reset_domain
+  vendor: antmicro.com
+  library: examples
+structure:
+  ips:
+    sink:
+      file: repo[repo]:reset_sink
+      resets:
+        rst_fst: default
+        rst_snd: default

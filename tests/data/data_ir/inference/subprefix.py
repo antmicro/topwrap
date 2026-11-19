@@ -2,9 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 
 from topwrap.model.connections import Port
-from topwrap.model.design import Design
 from topwrap.model.misc import Identifier
-from topwrap.model.module import Module
+from topwrap.model.module import Implementation, Module
 
 from .util import IN, OUT, bv
 
@@ -130,5 +129,5 @@ subprefix = Module(
         library="regression",
     ),
     ports=subprefix_exts,
-    design=Design(),
+    implementation=Implementation.GENERATED,
 )

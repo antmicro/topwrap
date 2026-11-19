@@ -20,11 +20,10 @@ from topwrap.model.connections import (
     ReferencedInterface,
     ReferencedPort,
 )
-from topwrap.model.design import Design, ModuleInstance
 from topwrap.model.hdl_types import Logic, LogicSelect, has_symbolic_dimensions
 from topwrap.model.interface import Interface, InterfaceDefinition
 from topwrap.model.misc import ElaboratableValue, ObjectId
-from topwrap.model.module import Module
+from topwrap.model.module import Module, ModuleInstance
 from topwrap.util import MISSING, unwrap_simple_parenthesized_sv_literal
 
 logger = logging.getLogger(__name__)
@@ -37,7 +36,7 @@ class _SystemVerilogPartialConn:
     invert: bool
 
 
-class _SystemVerilogDesignData:
+class _SystemVerilogModuleData:
     #: Contains external interfaces with independent signals
     intf_exts: dict[str, InterfaceDefinition]
 
@@ -521,8 +520,8 @@ class _SystemVerilogDesignData:
                 break
 
 
-class SystemVerilogDesignBackend:
-    template: ClassVar[Template] = get_template("design.j2")
+class SystemVerilogModuleBackend:
+    template: ClassVar[Template] = get_template("module.j2")
 
     @dataclass
     class _InterfacePortGroup:
@@ -541,7 +540,7 @@ class SystemVerilogDesignBackend:
     @staticmethod
     def _interface_port_groups(
         module: Module,
-    ) -> Iterator["SystemVerilogDesignBackend._InterfacePortGroup"]:
+    ) -> Iterator["SystemVerilogModuleBackend._InterfacePortGroup"]:
         """Yield interface pins grouped and sorted by signal name."""
         seen: set[str] = set()
         for interface in module.interfaces:
@@ -551,13 +550,13 @@ class SystemVerilogDesignBackend:
                 if port is not None and port.io.name not in seen:
                     names.append(port.io.name)
                     seen.add(port.io.name)
-            yield SystemVerilogDesignBackend._InterfacePortGroup(interface.name, names)
+            yield SystemVerilogModuleBackend._InterfacePortGroup(interface.name, names)
 
     @staticmethod
     def _ordered_io_names(module: Module, *, sort_scalar: bool = False) -> Iterator[str]:
         """Yield scalar names first, then each interface and its pins sorted by signal name."""
         interface_ports: set[str] = set()
-        for group in SystemVerilogDesignBackend._interface_port_groups(module):
+        for group in SystemVerilogModuleBackend._interface_port_groups(module):
             interface_ports.update(group.ports)
 
         scalar_names = [port.name for port in module.ports if port.name not in interface_ports]
@@ -565,7 +564,7 @@ class SystemVerilogDesignBackend:
             scalar_names.sort()
         yield from scalar_names
 
-        for group in SystemVerilogDesignBackend._interface_port_groups(module):
+        for group in SystemVerilogModuleBackend._interface_port_groups(module):
             yield group.name
             yield from group.ports
 
@@ -575,7 +574,7 @@ class SystemVerilogDesignBackend:
         ports_by_name = {port.name: port for port in module.ports}
         return [
             ports_by_name[name]
-            for name in SystemVerilogDesignBackend._ordered_io_names(module)
+            for name in SystemVerilogModuleBackend._ordered_io_names(module)
             if name in ports_by_name
         ]
 
@@ -584,7 +583,7 @@ class SystemVerilogDesignBackend:
         """Sort scalar connections by name and group interface connections."""
         ordered = {
             name: port_map[name]
-            for name in SystemVerilogDesignBackend._ordered_io_names(module, sort_scalar=True)
+            for name in SystemVerilogModuleBackend._ordered_io_names(module, sort_scalar=True)
             if name in port_map
         }
         for name in sorted(port_map):
@@ -605,17 +604,17 @@ class SystemVerilogDesignBackend:
                 return True
         return False
 
-    def serialize(self, des: Design, *, top_level: bool = True) -> str:
-        data = _SystemVerilogDesignData()
+    def serialize(self, des: Module, *, top_level: bool = True) -> str:
+        data = _SystemVerilogModuleData()
 
-        for intf in des.parent.interfaces:
+        for intf in des.interfaces:
             if intf.has_independent_signals:
                 data.intf_exts[sv_varname(intf.name)] = intf.definition
 
         for conn in des.connections:
             data.parse_connection(conn)
         data.parse_partial_conns()
-        data.compact_passthrough_nets({sv_varname(p.name) for p in des.parent.ports})
+        data.compact_passthrough_nets({sv_varname(p.name) for p in des.ports})
 
         # Fill in default values for ports with nothing assigned to them
         for comp in des.components:
@@ -637,7 +636,7 @@ class SystemVerilogDesignBackend:
                         data.port_maps[comp._id][io.name] = ""
 
         # Declaration order, not connection order
-        mod_ports = self._ordered_module_ports(des.parent)
+        mod_ports = self._ordered_module_ports(des)
         inst_params = {}
         for comp in des.components:
             inst_params[comp._id] = dict(
@@ -650,8 +649,8 @@ class SystemVerilogDesignBackend:
 
         header_params = []
         local_params = []
-        port_names = {p.name for p in des.parent.ports}
-        for par in des.parent.parameters:
+        port_names = {p.name for p in des.ports}
+        for par in des.parameters:
             expr = ""
             if par.default_value is not None:
                 expr = str(par.default_value.value)
@@ -661,7 +660,7 @@ class SystemVerilogDesignBackend:
                 header_params.append(par)
 
         out = self.template.render(
-            mod=des.parent,
+            mod=des,
             back=data,
             mod_ports=mod_ports,
             inst_params=inst_params,

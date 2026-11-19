@@ -2,6 +2,7 @@ id:
   name: lfsr_gen
   vendor: vendor
   library: libdefault
+implementation: external
 
 parameters:
   WIDTH: 64

@@ -12,11 +12,10 @@ from topwrap.model.connections import (
     ReferencedInterface,
     ReferencedPort,
 )
-from topwrap.model.design import Design, ModuleInstance
 from topwrap.model.hdl_types import Bits, Dimensions
 from topwrap.model.interface import Interface, InterfaceMode
 from topwrap.model.misc import ElaboratableValue, Identifier
-from topwrap.model.module import Module
+from topwrap.model.module import Implementation, Module, ModuleInstance
 
 from .cpu import cpu
 from .dsp import dsp
@@ -81,64 +80,63 @@ top = Module(
     id=Identifier(name="top"),
     ports=extp,
     interfaces=exti,
-    design=Design(
-        components=[inst_cpu, inst_dsp, inst_mem],
-        connections=[
-            PortConnection(
-                source=ReferencedPort(instance=inst_cpu, io=cpu.ports[0]),
-                target=ReferencedPort.external(extp[0]),
+    implementation=Implementation.GENERATED,
+    components=[inst_cpu, inst_dsp, inst_mem],
+    connections=[
+        PortConnection(
+            source=ReferencedPort(instance=inst_cpu, io=cpu.ports[0]),
+            target=ReferencedPort.external(extp[0]),
+        ),
+        PortConnection(
+            source=ReferencedPort(instance=inst_cpu, io=cpu.ports[1]),
+            target=ReferencedPort.external(extp[1]),
+        ),
+        PortConnection(
+            source=ReferencedPort(instance=inst_dsp, io=dsp.ports[0]),
+            target=ReferencedPort.external(extp[0]),
+        ),
+        PortConnection(
+            source=ReferencedPort(instance=inst_dsp, io=dsp.ports[1]),
+            target=ReferencedPort.external(extp[1]),
+        ),
+        PortConnection(
+            source=ReferencedPort(instance=inst_mem, io=mem.ports[0]),
+            target=ReferencedPort.external(extp[0]),
+        ),
+        PortConnection(
+            source=ReferencedPort(instance=inst_mem, io=mem.ports[1]),
+            target=ReferencedPort.external(extp[1]),
+        ),
+    ],
+    interconnects=[
+        WishboneInterconnect(
+            name="wishbone_bus",
+            clock=ReferencedPort.external(extp[0]),
+            reset=ReferencedPort.external(extp[1]),
+            params=WishboneRRParams(
+                addr_width=ElaboratableValue(32),
+                data_width=ElaboratableValue(8),
+                granularity=8,
+                features=[WishboneRRFeature.ERR, WishboneRRFeature.STALL],
             ),
-            PortConnection(
-                source=ReferencedPort(instance=inst_cpu, io=cpu.ports[1]),
-                target=ReferencedPort.external(extp[1]),
-            ),
-            PortConnection(
-                source=ReferencedPort(instance=inst_dsp, io=dsp.ports[0]),
-                target=ReferencedPort.external(extp[0]),
-            ),
-            PortConnection(
-                source=ReferencedPort(instance=inst_dsp, io=dsp.ports[1]),
-                target=ReferencedPort.external(extp[1]),
-            ),
-            PortConnection(
-                source=ReferencedPort(instance=inst_mem, io=mem.ports[0]),
-                target=ReferencedPort.external(extp[0]),
-            ),
-            PortConnection(
-                source=ReferencedPort(instance=inst_mem, io=mem.ports[1]),
-                target=ReferencedPort.external(extp[1]),
-            ),
-        ],
-        interconnects=[
-            WishboneInterconnect(
-                name="wishbone_bus",
-                clock=ReferencedPort.external(extp[0]),
-                reset=ReferencedPort.external(extp[1]),
-                params=WishboneRRParams(
-                    addr_width=ElaboratableValue(32),
-                    data_width=ElaboratableValue(8),
-                    granularity=8,
-                    features=[WishboneRRFeature.ERR, WishboneRRFeature.STALL],
+            managers={
+                ReferencedInterface(
+                    instance=inst_cpu, io=cpu.interfaces[0]
+                )._id: WishboneRRManagerParams(),
+                ReferencedInterface.external(exti[0])._id: WishboneRRManagerParams(),
+            },
+            subordinates={
+                ReferencedInterface(
+                    instance=inst_dsp, io=dsp.interfaces[0]
+                )._id: WishboneRRSubordinateParams(
+                    address=ElaboratableValue(0), size=ElaboratableValue(0xFFFF)
                 ),
-                managers={
-                    ReferencedInterface(
-                        instance=inst_cpu, io=cpu.interfaces[0]
-                    )._id: WishboneRRManagerParams(),
-                    ReferencedInterface.external(exti[0])._id: WishboneRRManagerParams(),
-                },
-                subordinates={
-                    ReferencedInterface(
-                        instance=inst_dsp, io=dsp.interfaces[0]
-                    )._id: WishboneRRSubordinateParams(
-                        address=ElaboratableValue(0), size=ElaboratableValue(0xFFFF)
-                    ),
-                    ReferencedInterface(
-                        instance=inst_mem, io=mem.interfaces[0]
-                    )._id: WishboneRRSubordinateParams(
-                        address=ElaboratableValue(0x10000), size=ElaboratableValue(0xFF)
-                    ),
-                },
-            )
-        ],
-    ),
+                ReferencedInterface(
+                    instance=inst_mem, io=mem.interfaces[0]
+                )._id: WishboneRRSubordinateParams(
+                    address=ElaboratableValue(0x10000), size=ElaboratableValue(0xFF)
+                ),
+            },
+        )
+    ],
 )

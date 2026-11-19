@@ -48,9 +48,9 @@
         ]
       },
       {
-        "name": "IP Cores",
+        "name": "Modules",
         "nodeLayers": [
-          "IP Cores"
+          "Modules"
         ]
       },
       {
@@ -136,7 +136,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "2mux_compressor v0.1 (vendor/libdefault)",
       "properties": [
         {
@@ -181,7 +181,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "4-bit counter v0.1 (vendor/libdefault)"
     },
     {
@@ -259,7 +259,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "D-flipflop v0.1 (vendor/libdefault)",
       "properties": [
         {
@@ -488,7 +488,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "adder v0.1 (vendor/libdefault)",
       "properties": [
         {
@@ -552,7 +552,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "advanced_top v0.1 (vendor/libdefault)",
       "properties": [
         {
@@ -618,7 +618,7 @@
           ]
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "axis_cdc v0.1 (vendor/libdefault)",
       "properties": [
         {
@@ -674,7 +674,7 @@
           ]
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "axis_clk_receiver v0.1 (vendor/libdefault)",
       "properties": [
         {
@@ -725,7 +725,7 @@
           ]
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "axis_clk_streamer v0.1 (vendor/libdefault)",
       "properties": [
         {
@@ -783,7 +783,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "axis_receiver v0.1 (vendor/libdefault)"
     },
     {
@@ -816,7 +816,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "axis_streamer v0.1 (vendor/libdefault)"
     },
     {
@@ -855,7 +855,7 @@
           "type": "top.wrap_scilib_Simply Complex Interface 4_0.1"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "char_processor v0.1 (top.wrap/scilib)"
     },
     {
@@ -888,7 +888,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "clk_top v0.1 (vendor/libdefault)"
     },
     {
@@ -921,7 +921,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "cpu v0.1 (vendor/libdefault)"
     },
     {
@@ -954,7 +954,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "debouncer v0.1 (vendor/libdefault)",
       "properties": [
         {
@@ -994,7 +994,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "dsp_block v0.1 (vendor/libdefault)",
       "properties": [
         {
@@ -1051,7 +1051,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "encoder v0.1 (vendor/libdefault)"
     },
     {
@@ -1102,7 +1102,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "hier_top v0.1 (vendor/libdefault)"
     },
     {
@@ -1136,7 +1136,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "intf_top v0.1 (vendor/libdefault)"
     },
     {
@@ -1169,7 +1169,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "intr_top v0.1 (vendor/libdefault)"
     },
     {
@@ -1208,7 +1208,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "inv_adder v0.1 (vendor/libdefault)"
     },
     {
@@ -1241,7 +1241,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "inv_crg v0.1 (vendor/libdefault)"
     },
     {
@@ -1274,7 +1274,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "inv_top v0.1 (vendor/libdefault)"
     },
     {
@@ -1307,7 +1307,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "lfsr_gen v0.1 (vendor/libdefault)",
       "properties": [
         {
@@ -1352,7 +1352,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "memory_block v0.1 (vendor/libdefault)",
       "properties": [
         {
@@ -1415,7 +1415,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "proc v0.1 (vendor/libdefault)"
     },
     {
@@ -1449,7 +1449,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "seq_to_sci4_bridge v0.1 (top.wrap/scilib)"
     },
     {
@@ -1488,7 +1488,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "simp_top v0.1 (vendor/libdefault)"
     },
     {
@@ -1522,7 +1522,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "string_sequencer v0.1 (top.wrap/advlib)"
     }
   ]

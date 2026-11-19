@@ -2,6 +2,7 @@ id:
   name: axis_clk_receiver
   vendor: vendor
   library: libdefault
+implementation: external
 
 signals:
   in:
@@ -10,8 +11,7 @@ signals:
 
 interfaces:
   io:
-    type:
-      name: axi4stream
+    type: vendor:libdefault:axi4stream:0.1
     mode: subordinate
     clock: clk
     reset: rst

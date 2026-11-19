@@ -14,7 +14,7 @@ import yaml
 from topwrap.backend.kpm.backend import KpmBackend
 from topwrap.backend.kpm.common import InverterMetanode
 from topwrap.backend.kpm.specification import KpmSpecificationBackend
-from topwrap.backend.yaml.backend import IpCoreDescriptionBackend
+from topwrap.backend.yaml.backend import ModuleDescriptionBackend
 from topwrap.backend.yaml.interface import InterfaceDefinitionDescriptionBackend
 from topwrap.frontend.yaml.frontend import YamlFrontend
 from topwrap.util import JsonType, read_json_file, save_file_to_json
@@ -33,7 +33,7 @@ def check_up_to_date_func():
     errors.extend(
         _check_json_files(_generated_specifications(), "specification_*.json", lambda data: data)
     )
-    errors.extend(_check_yaml_files(_generated_ipcore_and_iface_files()))
+    errors.extend(_check_yaml_files(_generated_module_and_interface_files()))
 
     if errors:
         raise RuntimeError(
@@ -224,7 +224,7 @@ def _generated_dataflows() -> dict[Path, JsonType]:
         frontend = YamlFrontend()
         out = frontend.parse_files([design])
         design_module = out.modules[0]
-        design_module.design.update_interconnects_from_memory_maps()
+        design_module.update_interconnects_from_memory_maps()
 
         backend = KpmBackend(depth=-1)
         representation = backend.represent(design_module)
@@ -251,7 +251,7 @@ def _generated_specifications() -> dict[Path, JsonType]:
         frontend = YamlFrontend()
         out = frontend.parse_files([design])
         design_module = out.modules[0]
-        design_module.design.update_interconnects_from_memory_maps()
+        design_module.update_interconnects_from_memory_maps()
 
         spec = KpmSpecificationBackend.default()
         spec.add_module(design_module, recursive=True)
@@ -267,7 +267,7 @@ def update_specifications():
         save_file_to_json(path.parent, path.name, specification)
 
 
-def _generated_ipcore_and_iface_files() -> dict[Path, str]:
+def _generated_module_and_interface_files() -> dict[Path, str]:
     SCRIPT_DIR = os.path.dirname(os.path.realpath(__file__))
     sys.path.append(os.path.dirname(SCRIPT_DIR))
     from examples.ir_examples.modules import (
@@ -296,7 +296,7 @@ def _generated_ipcore_and_iface_files() -> dict[Path, str]:
             definition = iface.definition
             desc = InterfaceDefinitionDescriptionBackend().represent(definition)
             generated_files[ifaces_dir / f"{definition.id.combined()}.yaml"] = desc.to_yaml()
-        backend = IpCoreDescriptionBackend()
+        backend = ModuleDescriptionBackend(include_structure=False)
         representation = backend.represent(ir)
         files = backend.serialize(representation)
         ip_core = next(files)
@@ -304,8 +304,8 @@ def _generated_ipcore_and_iface_files() -> dict[Path, str]:
     return generated_files
 
 
-def update_json_ipcore_iface():
-    generated_files = _generated_ipcore_and_iface_files()
+def update_json_module_iface():
+    generated_files = _generated_module_and_interface_files()
     for path, content in generated_files.items():
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content)
@@ -316,7 +316,7 @@ def update_test_data(
     *,
     dataflow: bool = False,
     specification: bool = False,
-    ipcore_and_iface_json: bool = False,
+    modules_and_interfaces_json: bool = False,
     check_up_to_date: bool = False,
 ):
     if dataflow:
@@ -325,8 +325,8 @@ def update_test_data(
     if specification:
         update_specifications()
 
-    if ipcore_and_iface_json:
-        update_json_ipcore_iface()
+    if modules_and_interfaces_json:
+        update_json_module_iface()
 
     if check_up_to_date:
         try:

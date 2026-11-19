@@ -5,6 +5,7 @@ id:
   library: libdefault
   vendor: vendor
   name: litex_pwm
+implementation: external
 
 signals:
   in:
@@ -15,10 +16,7 @@ signals:
 
 interfaces:
   s_axi:
-    type:
-      name: axi4lite
-      vendor: vendor
-      library: libdefault
+    type: vendor:libdefault:axi4lite:0.1
     mode: subordinate
     signals:
       in:

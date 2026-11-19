@@ -1,49 +1,64 @@
-# Copyright (c) 2023-2024 Antmicro <www.antmicro.com>
-# SPDX-License-Identifier: Apache-2.0
-
-# This design contains `pwm` module connected with `counter_hier`
-# which is a hierarchy containing a single `counter` module
-ips:
-  pwm:
-    file: file:pwm.yaml
-    parameters:
-      COMP_WIDTH: 16
-
-hierarchies:
-  counter_hier:
-    ips:
-      counter:
-        file: file:counter.yaml
-        parameters:
-          CNT_WIDTH: 16
-    connections:
-      ports:
-        counter:
-          clk: in_clk
-          en: in_en
-          cnt: out_cnt
-    external:
-      ports:
-        in:
-          - in_clk
-          - in_en
-        out:
-          - out_cnt
-
-connections:
-  ports:
-    counter_hier:
-      in_clk: top_clk
-      in_en: [pwm, sig_pwm]
-      out_cnt: top_cnt
+id:
+  name: top
+  vendor: vendor
+  library: libdefault
+  version: '0.1'
+signals:
+  in:
+  - name: top_clk
+  - name: top_compare
+    bound:
+    - COMP_WIDTH-1
+    - '0'
+  out:
+  - name: top_cnt
+    bound:
+    - CNT_WIDTH-1
+    - '0'
+structure:
+  ips:
     pwm:
-      clk: top_clk
-      compare: top_compare
-
-external:
-  ports:
-    in:
-      - top_clk
-      - top_compare
-    out:
-      - top_cnt
+      file: file:pwm.yaml
+      parameters:
+        COMP_WIDTH: 16
+    counter_hier:
+      module:
+        id:
+          name: counter_hier
+          vendor: vendor
+          library: libdefault
+          version: '0.1'
+        signals:
+          in:
+          - name: in_clk
+          - name: in_en
+          out:
+          - name: out_cnt
+            bound:
+            - CNT_WIDTH-1
+            - '0'
+        structure:
+          ips:
+            counter:
+              file: file:counter.yaml
+              parameters:
+                CNT_WIDTH: 16
+          connections:
+            ports:
+              counter:
+                clk: in_clk
+                en: in_en
+                cnt: out_cnt
+            interfaces: {}
+  connections:
+    ports:
+      counter_hier:
+        in_clk: top_clk
+        in_en:
+        - pwm
+        - sig_pwm
+        out_cnt: top_cnt
+      pwm:
+        clk: top_clk
+        compare: top_compare
+    interfaces: {}

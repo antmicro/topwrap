@@ -6,9 +6,8 @@ from topwrap.model.connections import (
     ReferencedPort,
     ResetPolarity,
 )
-from topwrap.model.design import ClockDomain, Design, ModuleInstance, ResetDomain
 from topwrap.model.misc import Identifier
-from topwrap.model.module import Module
+from topwrap.model.module import ClockDomain, Implementation, Module, ModuleInstance, ResetDomain
 
 from .cdc import axis_cdc
 from .receiver import axis_clk_receiver
@@ -61,23 +60,22 @@ cdc = ModuleInstance(
 module = Module(
     id=Identifier(name="top"),
     ports=external_ports,
-    design=Design(
-        components=[streamer, receiver, cdc],
-        clock_domains=[default_clk_dom, fast_clk_dom],
-        reset_domains=[default_rst_dom],
-        connections=[
-            InterfaceConnection(
-                source=ReferencedInterface(instance=cdc, io=axis_cdc.interfaces[0]),
-                target=ReferencedInterface(instance=streamer, io=axis_clk_streamer.interfaces[0]),
-            ),
-            InterfaceConnection(
-                source=ReferencedInterface(instance=cdc, io=axis_cdc.interfaces[1]),
-                target=ReferencedInterface(instance=receiver, io=axis_clk_receiver.interfaces[0]),
-            ),
-        ],
-    ),
+    implementation=Implementation.GENERATED,
+    components=[streamer, receiver, cdc],
+    clock_domains=[default_clk_dom, fast_clk_dom],
+    reset_domains=[default_rst_dom],
+    connections=[
+        InterfaceConnection(
+            source=ReferencedInterface(instance=cdc, io=axis_cdc.interfaces[0]),
+            target=ReferencedInterface(instance=streamer, io=axis_clk_streamer.interfaces[0]),
+        ),
+        InterfaceConnection(
+            source=ReferencedInterface(instance=cdc, io=axis_cdc.interfaces[1]),
+            target=ReferencedInterface(instance=receiver, io=axis_clk_receiver.interfaces[0]),
+        ),
+    ],
 )
 
 # TODO: This isn't the right place to do this...
-assert module.design
-module.design.lower_domains()
+assert module.implementation is Implementation.GENERATED
+module.lower_domains()

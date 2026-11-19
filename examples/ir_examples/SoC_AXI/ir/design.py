@@ -14,9 +14,8 @@ from topwrap.model.connections import (
     ReferencedInterface,
     ReferencedPort,
 )
-from topwrap.model.design import Design, ModuleInstance
 from topwrap.model.misc import ElaboratableValue, Identifier
-from topwrap.model.module import Module
+from topwrap.model.module import Implementation, Module, ModuleInstance
 
 from .simple_manager import simple_manager
 from .uart import uart
@@ -43,7 +42,10 @@ extp = [
     Port(name="serial1_tx", direction=PortDirection.OUT),
 ]
 
-design = Design(
+top = Module(
+    id=Identifier(name="axi_interconnect_top"),
+    ports=extp,
+    implementation=Implementation.GENERATED,
     components=[inst_uart0, inst_uart1, inst_simple_manager],
     connections=[
         PortConnection(
@@ -106,10 +108,4 @@ design = Design(
             },
         )
     ],
-)
-
-top = Module(
-    id=Identifier(name="axi_interconnect_top"),
-    ports=extp,
-    design=design,
 )

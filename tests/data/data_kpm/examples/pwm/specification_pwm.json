@@ -58,15 +58,15 @@
         ]
       },
       {
-        "name": "IP Cores",
-        "nodeLayers": [
-          "IP Cores"
-        ]
-      },
-      {
         "name": "Identifiers",
         "nodeLayers": [
           "Identifiers"
+        ]
+      },
+      {
+        "name": "Modules",
+        "nodeLayers": [
+          "Modules"
         ]
       }
     ],
@@ -522,7 +522,7 @@
           "type": "antmicro.com_topwrap-interfaces_axi4_0.1"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "axi_axil_adapter v0.1 (vendor/libdefault)",
       "properties": [
         {
@@ -604,7 +604,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "litex_pwm v0.1 (vendor/libdefault)"
     },
     {
@@ -660,7 +660,7 @@
           "type": "antmicro.com_topwrap-interfaces_axi4_0.1"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "ps7 v0.1 (vendor/libdefault)"
     },
     {
@@ -684,7 +684,7 @@
           "type": "intf__port"
         }
       ],
-      "layer": "IP Cores",
+      "layer": "Modules",
       "name": "top v0.1 (vendor/libdefault)"
     }
   ]

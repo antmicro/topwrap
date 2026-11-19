@@ -1,26 +1,36 @@
-ips:
-  streamer:
-    file: file:ips/streamer.yaml
-  receiver:
-    file: file:ips/receiver.yaml
-
-connections:
-  ports:
+id:
+  name: top
+  vendor: vendor
+  library: libdefault
+  version: '0.1'
+signals:
+  in:
+  - name: clk
+  - name: rst
+  inout:
+  - name: ext
+    bound:
+    - '31'
+    - '0'
+structure:
+  ips:
     streamer:
-      clk: clk
-      rst: rst
+      file: file:ips/streamer.yaml
     receiver:
-      clk: clk
-      rst: rst
-      noise: 2888
-  interfaces:
-    receiver:
-      io: [streamer, io]
-
-external:
-  ports:
-    in:
-      - clk
-      - rst
-    inout:
-      - [receiver, ext]
+      file: file:ips/receiver.yaml
+  connections:
+    ports:
+      streamer:
+        clk: clk
+        rst: rst
+      receiver:
+        clk: clk
+        rst: rst
+        noise:
+          value: '2888'
+        ext: ext
+    interfaces:
+      receiver:
+        io:
+        - streamer
+        - io

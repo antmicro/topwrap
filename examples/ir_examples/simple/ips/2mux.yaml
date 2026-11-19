@@ -2,6 +2,7 @@ id:
   name: 2mux_compressor
   vendor: vendor
   library: libdefault
+implementation: external
 
 parameters:
   WIDTH: 64

@@ -50,7 +50,7 @@ from topwrap.model.hdl_types import (
 )
 from topwrap.model.interface import InterfaceMode, InterfaceSignalConfiguration
 from topwrap.model.misc import ElaboratableValue, Identifier, Parameter
-from topwrap.model.module import Module
+from topwrap.model.module import Implementation, Module
 
 
 class TestIrExamples:
@@ -78,12 +78,12 @@ class TestIrExamples:
         )
         assert len(mod.interfaces) == 0
 
-        assert mod.design is not None
-        components = [c.name for c in mod.design.components]
+        assert mod.implementation is Implementation.GENERATED
+        components = [c.name for c in mod.components]
         assert all(n in components for n in ["gen2", "2mux", "gen1"])
 
-        gen1 = mod.design.components.find_by_name_or_error("gen1")
-        mux2 = mod.design.components.find_by_name_or_error("2mux")
+        gen1 = mod.components.find_by_name_or_error("gen1")
+        mux2 = mod.components.find_by_name_or_error("2mux")
         assert gen1.module is lfsr_gen
         assert mux2.module is two_mux
 
@@ -93,12 +93,12 @@ class TestIrExamples:
         param2 = next(v for p, v in gen1.parameters.items() if p.resolve().name == "WIDTH")
         assert param2 == ElaboratableValue(ComplexParameter(value=128, width=32))
 
-        assert len(mod.design.connections) == 8
+        assert len(mod.connections) == 8
         assert (
             len(
                 [
                     c
-                    for c in mod.design.connections
+                    for c in mod.connections
                     if not c.source.is_external and not c.target.is_external
                 ]
             )
@@ -107,10 +107,10 @@ class TestIrExamples:
 
     @staticmethod
     def ir_interface(mod: Module):
-        assert mod.design is not None
+        assert mod.implementation is Implementation.GENERATED
 
-        const = next(c for c in mod.design.connections if isinstance(c, ConstantConnection))
-        intf = next(c for c in mod.design.connections if isinstance(c, InterfaceConnection))
+        const = next(c for c in mod.connections if isinstance(c, ConstantConnection))
+        intf = next(c for c in mod.connections if isinstance(c, InterfaceConnection))
         assert const.source.value == "2888"
 
         if intf.source.instance.name == "streamer":
@@ -147,23 +147,23 @@ class TestIrExamples:
 
     @staticmethod
     def ir_hierarchy(mod: Module):
-        assert mod.design is not None
+        assert mod.implementation is Implementation.GENERATED
 
-        subdes = mod.design.components[0].module.design
+        subdes = mod.components[0].module
         assert subdes is not None
-        assert subdes.parent.id.name == "proc"
-        assert len(subdes.parent.ports) == 6
+        assert subdes.id.name == "proc"
+        assert len(subdes.ports) == 6
 
         bitcnt = next(c for c in subdes.components if c.name == "4-bit counter")
         assert len(bitcnt.module.ports) == 3
-        assert bitcnt.module.design is not None
-        assert len(bitcnt.module.design.components) == 2
+        assert bitcnt.module.implementation is Implementation.GENERATED
+        assert len(bitcnt.module.components) == 2
 
     @staticmethod
     def ir_interconnect(mod: Module):
-        assert mod.design is not None
+        assert mod.implementation is Implementation.GENERATED
 
-        [intr] = mod.design.interconnects
+        [intr] = mod.interconnects
         assert intr.clock.io.name == "clk"
         assert intr.reset.io.name == "rst"
         assert isinstance(intr, WishboneInterconnect)
@@ -332,18 +332,18 @@ class TestIrExamples:
 
         assert len(mod.interfaces) == 0
 
-        assert mod.design is not None
-        components = [c.name for c in mod.design.components]
+        assert mod.implementation is Implementation.GENERATED
+        components = [c.name for c in mod.components]
         assert all(n in components for n in ["adder1", "adder2", "crg"])
 
-        adder1 = mod.design.components.find_by_name_or_error("adder1")
-        adder2 = mod.design.components.find_by_name_or_error("adder2")
-        crg = mod.design.components.find_by_name_or_error("crg")
+        adder1 = mod.components.find_by_name_or_error("adder1")
+        adder2 = mod.components.find_by_name_or_error("adder2")
+        crg = mod.components.find_by_name_or_error("crg")
         assert adder1.module is inv_adder
         assert adder2.module is inv_adder
         assert crg.module is inv_crg
 
-        assert len(mod.design.connections) == 8
+        assert len(mod.connections) == 8
 
         def _ref_str(io: Union[ReferencedPort, ReferencedInterface, ElaboratableValue]) -> str:
             if isinstance(io, ElaboratableValue):
@@ -358,7 +358,7 @@ class TestIrExamples:
 
         conns = {
             _ref_tuple(connection): isinstance(connection, PortConnection) and connection.invert
-            for connection in mod.design.connections
+            for connection in mod.connections
         }
 
         assert conns == {
@@ -374,9 +374,9 @@ class TestIrExamples:
 
     @staticmethod
     def ir_clocks(mod: Module):
-        assert mod.design is not None
+        assert mod.implementation is Implementation.GENERATED
 
-        des = mod.design
+        des = mod
 
         clk_port = mod.ports.find_by_name_or_error("clk")
         rst_port = mod.ports.find_by_name_or_error("rst")
@@ -449,7 +449,7 @@ class TestIrExamples:
         ) -> tuple[str, ...]:
             return tuple(sorted((_ref_str(connection.target), _ref_str(connection.source))))
 
-        conns = set(_ref_tuple(connection) for connection in mod.design.connections)
+        conns = set(_ref_tuple(connection) for connection in mod.connections)
 
         print(conns)
 

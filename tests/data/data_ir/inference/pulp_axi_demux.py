@@ -3,10 +3,9 @@
 
 from tests.data.data_ir.inference.pulp_types import pulp_axi_req, pulp_axi_resp
 from topwrap.model.connections import Port
-from topwrap.model.design import Design
 from topwrap.model.hdl_types import Dimensions, LogicArray
 from topwrap.model.misc import ElaboratableValue, Identifier
-from topwrap.model.module import Module
+from topwrap.model.module import Implementation, Module
 
 from .util import IN, OUT
 
@@ -42,5 +41,5 @@ axi_demux = Module(
         library="guineveer",
     ),
     ports=axi_demux_exts,
-    design=Design(),
+    implementation=Implementation.GENERATED,
 )

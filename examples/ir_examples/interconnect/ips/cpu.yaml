@@ -2,6 +2,7 @@ id:
   name: example_cpu
   vendor: vendor
   library: libdefault
+implementation: external
 
 signals:
   in:
@@ -10,8 +11,7 @@ signals:
 
 interfaces:
   bus_manager:
-    type:
-      name: wishbone
+    type: vendor:libdefault:wishbone:0.1
     mode: manager
     signals:
       out:

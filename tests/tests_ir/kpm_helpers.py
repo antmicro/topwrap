@@ -10,9 +10,8 @@ from topwrap.model.connections import (
     ReferencedIO,
     ReferencedPort,
 )
-from topwrap.model.design import Design, ModuleInstance
 from topwrap.model.interface import Interface
-from topwrap.model.module import Module
+from topwrap.model.module import Implementation, Module, ModuleInstance
 
 
 def _module_non_intf_port_dict(module: Module) -> dict[str, PortDirection]:
@@ -27,7 +26,7 @@ def _compare_referenced_io(left: ReferencedIO, right: ReferencedIO):
         assert left.instance.name == right.instance.name
 
 
-def _compare_ports(left: Design, right: Design):
+def _compare_ports(left: Module, right: Module):
     l_port_conns = [x for x in left.connections if isinstance(x, PortConnection)]
     r_port_conns = [x for x in right.connections if isinstance(x, PortConnection)]
     assert _flatten_conns_to_dict(l_port_conns) == _flatten_conns_to_dict(r_port_conns)
@@ -41,7 +40,7 @@ def _compare_ports(left: Design, right: Design):
     assert _flatten_conns_to_dict(l_const_conns) == _flatten_conns_to_dict(r_const_conns)
 
 
-def _compare_interconnects(left: Design, right: Design):
+def _compare_interconnects(left: Module, right: Module):
     all_names = set(x.name for x in left.interconnects).union(
         set(x.name for x in right.interconnects)
     )
@@ -94,7 +93,7 @@ def _compare_interconnects(left: Design, right: Design):
             _compare_interface(l_sub.io, r_sub.io)
 
 
-def _compare_designs(left: Design, right: Design):
+def _compare_designs(left: Module, right: Module):
     _compare_ports(left, right)
     _compare_interconnects(left, right)
 
@@ -144,7 +143,9 @@ def _compare_clocks_resets(left: Module, right: Module):
     assert len(r_clock_names) == len(set(r_clock_names))
 
     # Check that clocks have the same ports
-    assert set(left.clocks) == set(right.clocks)
+    assert {(clock.name, clock.clock.name) for clock in left.clocks} == {
+        (clock.name, clock.clock.name) for clock in right.clocks
+    }
 
     # Check for duplicate reset names
     l_reset_names = [rst.name for rst in left.resets]
@@ -154,7 +155,23 @@ def _compare_clocks_resets(left: Module, right: Module):
     assert len(r_reset_names) == len(set(r_reset_names))
 
     # Check that clocks have the same ports
-    assert set(left.resets) == set(right.resets)
+    assert {
+        (
+            reset.name,
+            reset.reset.name,
+            reset.polarity,
+            reset.synchronous_to.name if reset.synchronous_to is not None else None,
+        )
+        for reset in left.resets
+    } == {
+        (
+            reset.name,
+            reset.reset.name,
+            reset.polarity,
+            reset.synchronous_to.name if reset.synchronous_to is not None else None,
+        )
+        for reset in right.resets
+    }
 
 
 def _compare_parameters(left: Module, right: Module):
@@ -176,7 +193,7 @@ def _compare_parameters(left: Module, right: Module):
 def _compare_modules(left: Module, right: Module, compare_designs: bool = True):
     assert left.id == right.id
     if compare_designs:
-        assert (left.design is None) == (right.design is None)
+        assert left.implementation == right.implementation
 
     _compare_interfaces(left, right)
 
@@ -185,5 +202,5 @@ def _compare_modules(left: Module, right: Module, compare_designs: bool = True):
     _compare_parameters(left, right)
 
     if compare_designs:
-        if left.design and right.design:
-            _compare_designs(left.design, right.design)
+        if left.implementation is right.implementation is Implementation.GENERATED:
+            _compare_designs(left, right)

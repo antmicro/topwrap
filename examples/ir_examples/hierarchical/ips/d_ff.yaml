@@ -2,6 +2,7 @@ id:
   name: D
   vendor: vendor
   library: libdefault-flipflop
+implementation: external
 
 parameters:
   WIDTH: 4

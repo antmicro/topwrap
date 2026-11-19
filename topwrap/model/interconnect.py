@@ -16,7 +16,7 @@ from topwrap.model.memory_map import MemoryMap
 from topwrap.model.misc import ElaboratableValue, ObjectId, VariableName
 
 if TYPE_CHECKING:
-    from topwrap.model.module import Design
+    from topwrap.model.module import Module
 
 
 @marshmallow_dataclass.dataclass
@@ -70,7 +70,7 @@ class Interconnect(ABC, Generic[_IPAR, _MANPAR, _SUBPAR]):
     name: VariableName
 
     #: The design containing this interconnect
-    parent: Design
+    parent: Module
 
     #: The clock signal for this interconnect
     clock: Optional[ReferencedPort]

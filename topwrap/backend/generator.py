@@ -13,7 +13,6 @@ from topwrap.model.connections import (
     ReferencedInterface,
     ReferencedPort,
 )
-from topwrap.model.design import Design, ModuleInstance
 from topwrap.model.hdl_types import Bit
 from topwrap.model.interconnect import Interconnect
 from topwrap.model.interface import (
@@ -22,7 +21,7 @@ from topwrap.model.interface import (
     InterfaceSignal,
 )
 from topwrap.model.misc import Identifier, ObjectId
-from topwrap.model.module import Module
+from topwrap.model.module import Module, ModuleInstance
 
 _HDL = TypeVar("_HDL")
 _INTERCONNECT = TypeVar("_INTERCONNECT", bound=Interconnect)
@@ -75,7 +74,7 @@ class Generator(ABC, Generic[_HDL, _INTERCONNECT]):
             instance_name = referenced_interface.io.parent.id.name
         return f"{instance_name}_{referenced_interface.io.name}__{signal.name}"
 
-    def _add_clk_and_rst_ports_to_design(
+    def _add_clk_and_rst_ports(
         self,
         module: Module,
         module_instance: ModuleInstance,
@@ -96,12 +95,12 @@ class Generator(ABC, Generic[_HDL, _INTERCONNECT]):
                     )
                 )
 
-    def _add_interface_to_design(
+    def _add_interface(
         self,
         referenced_interface_id: ObjectId[ReferencedInterface],
         interface_mode: InterfaceMode,
         module_instance: ModuleInstance,
-        design: Design,
+        parent: Module,
     ):
         module = module_instance.module
         referenced_interface = referenced_interface_id.resolve()
@@ -128,7 +127,7 @@ class Generator(ABC, Generic[_HDL, _INTERCONNECT]):
             signals=signals,
         )
         module.add_interface(new_interface)
-        design.add_connection(
+        parent.add_connection(
             InterfaceConnection(
                 source=referenced_interface,
                 target=ReferencedInterface(io=new_interface, instance=module_instance),
@@ -144,14 +143,14 @@ class Generator(ABC, Generic[_HDL, _INTERCONNECT]):
             (interconnect.subordinates, InterfaceMode.MANAGER),
         ]:
             for referenced_interface_id in managers_or_subordinates:
-                self._add_interface_to_design(
+                self._add_interface(
                     referenced_interface_id=referenced_interface_id,
-                    design=design,
+                    parent=design,
                     interface_mode=interface_mode,
                     module_instance=module_instance,
                 )
 
-    def add_module_instance_to_design(
+    def add_module_instance(
         self,
         interconnect: _INTERCONNECT,
     ) -> ModuleInstance:
@@ -165,12 +164,11 @@ class Generator(ABC, Generic[_HDL, _INTERCONNECT]):
         """
         module = Module(
             id=Identifier(f"interconnect_{interconnect.name}"),
-            design=None,
         )
 
         module_instance = ModuleInstance(name=interconnect.name, module=module)
 
-        self._add_clk_and_rst_ports_to_design(
+        self._add_clk_and_rst_ports(
             module=module, module_instance=module_instance, interconnect=interconnect
         )
 

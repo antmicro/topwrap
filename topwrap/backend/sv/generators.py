@@ -20,7 +20,6 @@ from topwrap.model.connections import (
     ReferencedInterface,
     ReferencedPort,
 )
-from topwrap.model.design import ModuleInstance
 from topwrap.model.hdl_types import Bit
 from topwrap.model.interconnect import Interconnect
 from topwrap.model.interface import (
@@ -29,7 +28,7 @@ from topwrap.model.interface import (
     InterfaceSignal,
 )
 from topwrap.model.misc import Identifier
-from topwrap.model.module import Module
+from topwrap.model.module import Module, ModuleInstance
 
 _INTERCONNECT = TypeVar("_INTERCONNECT", bound=Interconnect)
 
@@ -107,7 +106,7 @@ class WishboneRRSystemVerilogGenerator(SystemVerilogGenerator[WishboneInterconne
     def get_name(self, referenced_interface: ReferencedInterface, signal: InterfaceSignal) -> str:
         return f"{_interface_name(referenced_interface)}__{signal.name}"
 
-    def add_module_instance_to_design(
+    def add_module_instance(
         self,
         interconnect: WishboneInterconnect,
     ) -> ModuleInstance:
@@ -122,7 +121,6 @@ class WishboneRRSystemVerilogGenerator(SystemVerilogGenerator[WishboneInterconne
         _check_unique_interface_names(interconnect)
         module = Module(
             id=Identifier(f"interconnect_{interconnect.name}"),
-            design=None,
         )
         design = interconnect.parent
 
@@ -130,7 +128,7 @@ class WishboneRRSystemVerilogGenerator(SystemVerilogGenerator[WishboneInterconne
 
         # generated interconnect by amaranth don't use sequential logic when there is one master
         if len(interconnect.managers) > 1:
-            self._add_clk_and_rst_ports_to_design(
+            self._add_clk_and_rst_ports(
                 module=module, module_instance=module_instance, interconnect=interconnect
             )
 
@@ -240,7 +238,7 @@ class AXIVerilogGenerator(SystemVerilogGenerator[AXIInterconnect]):
         )
         return f"{direction_str}_{_interface_name(referenced_interface)}_{signal.name.lower()}"
 
-    def _add_clk_and_rst_ports_to_design(
+    def _add_clk_and_rst_ports(
         self,
         module: Module,
         module_instance: ModuleInstance,
@@ -258,7 +256,7 @@ class AXIVerilogGenerator(SystemVerilogGenerator[AXIInterconnect]):
                     )
                 )
 
-    def add_module_instance_to_design(
+    def add_module_instance(
         self,
         interconnect: AXIInterconnect,
     ) -> ModuleInstance:
@@ -271,14 +269,13 @@ class AXIVerilogGenerator(SystemVerilogGenerator[AXIInterconnect]):
         _check_unique_interface_names(interconnect)
         module = Module(
             id=Identifier(f"interconnect_{interconnect.name}"),
-            design=None,
         )
 
         design = interconnect.parent
 
         module_instance = ModuleInstance(name=interconnect.name, module=module)
 
-        self._add_clk_and_rst_ports_to_design(
+        self._add_clk_and_rst_ports(
             module=module, module_instance=module_instance, interconnect=interconnect
         )
 

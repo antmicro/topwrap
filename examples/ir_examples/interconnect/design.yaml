@@ -1,54 +1,74 @@
-name: top
-ips:
-  cpu:
-    file: file:ips/cpu.yaml
-  mem:
-    file: file:ips/mem.yaml
-    parameters:
-      WIDTH: 8
-      DEPTH: 0xFFFF
-  dsp:
-    file: file:ips/dsp.yaml
-
-connections:
-  ports:
-    cpu: &clkrst
-      clk: clk
-      rst: rst
-    mem: *clkrst
-    dsp: *clkrst
-
-interconnects:
-  wishbone_bus:
-    clock: clk
-    reset: rst
-    type: Wishbone Round-Robin
-
-    params:
-      addr_width: 32
-      data_width: 8
-      granularity: 8
-      features: [ERR, STALL]
-
-    managers:
-      cpu: [bus_manager]
-      top: [ext_manager]
-
-    subordinates:
-      dsp:
-        bus:
-          address: 0
-          size: 0xFF
+id:
+  name: top
+  vendor: vendor
+  library: libdefault
+  version: '0.1'
+signals:
+  in:
+  - name: clk
+  - name: rst
+interfaces:
+  ext_manager:
+    type: antmicro.com:topwrap-interfaces:wishbone:0.1
+    mode: subordinate
+    signals:
+      in:
+        cyc: null
+        stb: null
+        adr: null
+        dat_w: null
+        we: null
+      out:
+        dat_r: null
+        ack: null
+        stall: null
+        err: null
+structure:
+  ips:
+    cpu:
+      file: file:ips/cpu.yaml
+    mem:
+      file: file:ips/mem.yaml
+      parameters:
+        WIDTH: 8
+        DEPTH: 65535
+    dsp:
+      file: file:ips/dsp.yaml
+  connections:
+    ports:
+      cpu:
+        clk: clk
+        rst: rst
       mem:
-        bus:
-          address: 0x10000
-          size: 0xFF
-
-external:
-  ports:
-    in:
-      - clk
-      - rst
-  interfaces:
-    in:
-      - ext_manager
+        clk: clk
+        rst: rst
+      dsp:
+        clk: clk
+        rst: rst
+    interfaces: {}
+  interconnects:
+    wishbone_bus:
+      clock: clk
+      reset: rst
+      type: Wishbone Round-Robin
+      params:
+        addr_width: 32
+        data_width: 8
+        granularity: 8
+        features:
+        - ERR
+        - STALL
+      managers:
+        cpu:
+        - bus_manager
+        top:
+        - ext_manager
+      subordinates:
+        dsp:
+          bus:
+            address: 0
+            size: 255
+        mem:
+          bus:
+            address: 65536
+            size: 255

@@ -17,7 +17,6 @@ from topwrap.frontend.kpm.dataflow import KpmDataflowFrontend
 from topwrap.kpm_common import SPECIFICATION_VERSION
 from topwrap.model.config import ConfigDescription
 from topwrap.model.connections import Port
-from topwrap.model.design import Design
 from topwrap.model.interface import Interface, InterfaceDefinition
 from topwrap.model.misc import (
     ElaboratableValue,
@@ -26,7 +25,7 @@ from topwrap.model.misc import (
     ObjectId,
     Parameter,
 )
-from topwrap.model.module import Module
+from topwrap.model.module import Implementation, Module
 from topwrap.util import JsonType
 
 logger = logging.getLogger(__name__)
@@ -89,7 +88,7 @@ class KpmSpecificationFrontend:
 
         node: JsonType
         for node in spec.get("nodes", []):
-            if node.get("layer", "") != LayerType.IP_CORE.value:
+            if node.get("layer", "") not in (LayerType.MODULE.value, "IP Cores"):
                 continue
 
             add = node.get("additionalData", None)
@@ -102,7 +101,7 @@ class KpmSpecificationFrontend:
                 ref = (
                     FileReference(source)
                     if add.get("source", None) is None
-                    else FileReference(add.get("source"))
+                    else FileReference(Path(add["source"]))
                 )
                 refs = [ref]
             else:
@@ -110,8 +109,8 @@ class KpmSpecificationFrontend:
             mod = Module(id=Identifier(**add["full_module_id"]), refs=refs)
 
             if (config := add.get("config", None)) is not None:
-                mod.design = Design()
-                mod.design.add_config(ConfigDescription.from_dict(config))
+                mod.implementation = Implementation.GENERATED
+                mod.add_config(ConfigDescription.from_dict(config))
 
             prop: JsonType
             for prop in node.get("properties", ()):

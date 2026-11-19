@@ -5,6 +5,7 @@ id:
   vendor: vendor
   library: libdefault
   name: crg
+implementation: external
 
 signals:
   in:

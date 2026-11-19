@@ -1,33 +1,41 @@
-# Copyright (c) 2023-2024 Antmicro <www.antmicro.com>
-# SPDX-License-Identifier: Apache-2.0
-
-ips:
-  dma:
-    file: file:DMATop.yaml
-  disp:
-    file: file:axi_dispctrl_v1_0.yaml
-
-connections:
-  ports:
+id:
+  name: top
+  vendor: vendor
+  library: libdefault
+  version: '0.1'
+signals:
+  out:
+  - name: io_irq_writerDone
+  - name: VSYNC_O
+  - name: FSYNC_O
+  - name: io_irq_readerDone
+  inout:
+  - name: some_inout1
+  - name: some_inout2
+structure:
+  ips:
+    dma:
+      file: file:DMATop.yaml
     disp:
-      FSYNC_O: FSYNC_O
-      VSYNC_O: VSYNC_O
-    dma:
-      io_sync_readerSync: [disp, HSYNC_O]
-      io_sync_writerSync: [disp, HSYNC_O]
-      io_irq_readerDone: io_irq_readerDone
-      io_irq_writerDone: io_irq_writerDone
-  interfaces:
-    dma:
-      AXIS_m0: [disp, AXIS_s0]
-
-external:
-  ports:
-    out:
-      - FSYNC_O
-      - VSYNC_O
-      - io_irq_readerDone
-      - io_irq_writerDone
-    inout:
-      - [disp, some_inout1]
-      - [disp, some_inout2]
+      file: file:axi_dispctrl_v1_0.yaml
+  connections:
+    ports:
+      disp:
+        FSYNC_O: FSYNC_O
+        VSYNC_O: VSYNC_O
+        some_inout1: some_inout1
+        some_inout2: some_inout2
+      dma:
+        io_sync_readerSync:
+        - disp
+        - HSYNC_O
+        io_sync_writerSync:
+        - disp
+        - HSYNC_O
+        io_irq_readerDone: io_irq_readerDone
+        io_irq_writerDone: io_irq_writerDone
+    interfaces:
+      dma:
+        AXIS_m0:
+        - disp
+        - AXIS_s0

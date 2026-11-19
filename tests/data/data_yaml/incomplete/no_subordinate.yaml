@@ -1,29 +1,26 @@
-name: axi_interconnect_example
-
-connections:
-  ports:
+id:
+  name: axi_interconnect_example
+signals:
+  in:
+  - name: clk
+  - name: rst
+structure:
+  ips:
     manager_axi:
-      clk: clk
-      rst: rst
-
-ips:
-  manager_axi:
-    file: repo[axi]:manager_axi
-
-interconnects:
-  axi_interconnect:
-    type: AXI
-    clock: clk
-    reset: rst
-    params:
-      atop: False
-    managers:
+      file: repo[axi]:manager_axi
+  connections:
+    ports:
       manager_axi:
-        example_iface:
-          id_width: 3
-
-external:
-  ports:
-    in:
-      - clk
-      - rst
+        clk: clk
+        rst: rst
+  interconnects:
+    axi_interconnect:
+      type: AXI
+      clock: clk
+      reset: rst
+      params:
+        atop: false
+      managers:
+        manager_axi:
+          example_iface:
+            id_width: 3

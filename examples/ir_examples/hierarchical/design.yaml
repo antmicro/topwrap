@@ -1,96 +1,128 @@
-hierarchies:
-  proc:
-    hierarchies:
-      4-bit counter:
-        ips:
-          D-flipflop:
-            file: file:ips/d_ff.yaml
-            parameters:
-                WIDTH: 4
-          adder:
-            file: file:ips/adder.yaml
-            parameters:
-                WIDTH: 4
-        connections:
-          ports:
-            D-flipflop:
-              D:
-              - adder
-              - sum
-              Q: sum
-              clk: impulse
-              rst: rst
-            adder:
-              a:
-              - D-flipflop
-              - Q
-              b: impulse
-        external:
-          ports:
-            in:
-            - impulse
-            - rst
-            out:
-            - sum
-      encoder:
-        external:
-          ports:
-            in:
-            - number
-            - clk
-            out:
-            - enc0
-            - enc1
-            - enc2
-    ips:
-      debouncer:
-        file: file:ips/debouncer.yaml
-        parameters:
-          GRACE: 1000
-    connections:
-      ports:
-        4-bit counter:
-          impulse:
-          - debouncer
-          - filtered_out
-          rst: rst
-        debouncer:
-          clk: clk
-          in: btn
-        encoder:
-          clk: clk
-          enc0: enc0
-          enc1: enc1
-          enc2: enc2
-          number:
-          - 4-bit counter
-          - sum
-    external:
-      ports:
-        in:
-        - btn
-        - clk
-        - rst
-        out:
-        - enc0
-        - enc1
-        - enc2
-connections:
-  ports:
+id:
+  name: top
+  vendor: vendor
+  library: libdefault
+  version: '0.1'
+signals:
+  in:
+  - name: clk
+  - name: rst
+  - name: btn
+  out:
+  - name: disp1
+  - name: disp2
+  - name: disp0
+structure:
+  ips:
     proc:
-      btn: btn
-      clk: clk
-      enc0: disp0
-      enc1: disp1
-      enc2: disp2
-      rst: rst
-external:
-  ports:
-    in:
-    - clk
-    - btn
-    - rst
-    out:
-    - disp0
-    - disp1
-    - disp2
+      module:
+        id:
+          name: proc
+          vendor: vendor
+          library: libdefault
+          version: '0.1'
+        signals:
+          in:
+          - name: clk
+          - name: rst
+          - name: btn
+          out:
+          - name: enc1
+          - name: enc2
+          - name: enc0
+        structure:
+          ips:
+            debouncer:
+              file: file:ips/debouncer.yaml
+              parameters:
+                GRACE: 1000
+            4-bit counter:
+              module:
+                id:
+                  name: 4-bit counter
+                  vendor: vendor
+                  library: libdefault
+                  version: '0.1'
+                signals:
+                  in:
+                  - name: impulse
+                  - name: rst
+                  out:
+                  - name: sum
+                    bound:
+                    - WIDTH-1
+                    - '0'
+                structure:
+                  ips:
+                    D-flipflop:
+                      file: file:ips/d_ff.yaml
+                      parameters:
+                        WIDTH: 4
+                    adder:
+                      file: file:ips/adder.yaml
+                      parameters:
+                        WIDTH: 4
+                  connections:
+                    ports:
+                      D-flipflop:
+                        D:
+                        - adder
+                        - sum
+                        Q: sum
+                        clk: impulse
+                        rst: rst
+                      adder:
+                        a:
+                        - D-flipflop
+                        - Q
+                        b: impulse
+                    interfaces: {}
+            encoder:
+              module:
+                id:
+                  name: encoder
+                  vendor: vendor
+                  library: libdefault
+                  version: '0.1'
+                signals:
+                  in:
+                  - name: clk
+                  - name: number
+                  out:
+                  - name: enc1
+                  - name: enc2
+                  - name: enc0
+                structure:
+                  ips: {}
+                  connections:
+                    ports: {}
+                    interfaces: {}
+          connections:
+            ports:
+              4-bit counter:
+                impulse:
+                - debouncer
+                - filtered_out
+                rst: rst
+              debouncer:
+                clk: clk
+                in: btn
+              encoder:
+                clk: clk
+                enc0: enc0
+                enc1: enc1
+                enc2: enc2
+                number:
+                - 4-bit counter
+                - sum
+            interfaces: {}
+  connections:
+    ports:
+      proc:
+        btn: btn
+        clk: clk
+        enc0: disp0
+        enc1: disp1
+        enc2: disp2
+        rst: rst
+    interfaces: {}

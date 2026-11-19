@@ -7,10 +7,9 @@ from topwrap.model.connections import (
     ReferencedInterface,
     ReferencedPort,
 )
-from topwrap.model.design import Design, ModuleInstance
 from topwrap.model.hdl_types import Bits, Dimensions
 from topwrap.model.misc import ElaboratableValue, Identifier
-from topwrap.model.module import Module
+from topwrap.model.module import Implementation, Module, ModuleInstance
 
 from .receiver import axis_receiver
 from .streamer import axis_streamer
@@ -31,37 +30,36 @@ external_ports = [
 module = Module(
     id=Identifier(name="top"),
     ports=external_ports,
-    design=Design(
-        components=[streamer, receiver],
-        connections=[
-            PortConnection(
-                source=ReferencedPort(instance=streamer, io=axis_streamer.ports[0]),
-                target=ReferencedPort.external(external_ports[0]),
-            ),
-            PortConnection(
-                source=ReferencedPort(instance=streamer, io=axis_streamer.ports[1]),
-                target=ReferencedPort.external(external_ports[1]),
-            ),
-            PortConnection(
-                source=ReferencedPort(instance=receiver, io=axis_receiver.ports[0]),
-                target=ReferencedPort.external(external_ports[0]),
-            ),
-            PortConnection(
-                source=ReferencedPort(instance=receiver, io=axis_receiver.ports[1]),
-                target=ReferencedPort.external(external_ports[1]),
-            ),
-            PortConnection(
-                source=ReferencedPort(instance=receiver, io=axis_receiver.ports[3]),
-                target=ReferencedPort.external(external_ports[2]),
-            ),
-            ConstantConnection(
-                source=ElaboratableValue("2888"),
-                target=ReferencedPort(instance=receiver, io=axis_receiver.ports[2]),
-            ),
-            InterfaceConnection(
-                source=ReferencedInterface(instance=streamer, io=axis_streamer.interfaces[0]),
-                target=ReferencedInterface(instance=receiver, io=axis_receiver.interfaces[0]),
-            ),
-        ],
-    ),
+    implementation=Implementation.GENERATED,
+    components=[streamer, receiver],
+    connections=[
+        PortConnection(
+            source=ReferencedPort(instance=streamer, io=axis_streamer.ports[0]),
+            target=ReferencedPort.external(external_ports[0]),
+        ),
+        PortConnection(
+            source=ReferencedPort(instance=streamer, io=axis_streamer.ports[1]),
+            target=ReferencedPort.external(external_ports[1]),
+        ),
+        PortConnection(
+            source=ReferencedPort(instance=receiver, io=axis_receiver.ports[0]),
+            target=ReferencedPort.external(external_ports[0]),
+        ),
+        PortConnection(
+            source=ReferencedPort(instance=receiver, io=axis_receiver.ports[1]),
+            target=ReferencedPort.external(external_ports[1]),
+        ),
+        PortConnection(
+            source=ReferencedPort(instance=receiver, io=axis_receiver.ports[3]),
+            target=ReferencedPort.external(external_ports[2]),
+        ),
+        ConstantConnection(
+            source=ElaboratableValue("2888"),
+            target=ReferencedPort(instance=receiver, io=axis_receiver.ports[2]),
+        ),
+        InterfaceConnection(
+            source=ReferencedInterface(instance=streamer, io=axis_streamer.interfaces[0]),
+            target=ReferencedInterface(instance=receiver, io=axis_receiver.interfaces[0]),
+        ),
+    ],
 )

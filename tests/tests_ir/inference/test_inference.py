@@ -19,12 +19,11 @@ from tests.data.data_ir.inference.dupl_prefix import dupl_prefix
 from tests.data.data_ir.inference.subprefix import subprefix
 from tests.data.data_ir.inference.wb_if import wb_intf
 from tests.tests_ir.backend.test_yaml import get_intf_def_by_id_or_error
-from topwrap.backend.yaml.backend import IpCoreDescriptionBackend
+from topwrap.backend.yaml.backend import ModuleDescriptionBackend
 from topwrap.frontend.sv.frontend import SystemVerilogFrontend
-from topwrap.frontend.yaml.ip_core import IPCoreDescriptionFrontend
+from topwrap.frontend.yaml.module import ModuleDescriptionFrontend
 from topwrap.library import resolve_interface_definition
 from topwrap.model.connections import Port, PortDirection, ReferencedPort
-from topwrap.model.design import Design
 from topwrap.model.hdl_types import Bit, BitStruct, StructField
 from topwrap.model.inference.inference import infer_interfaces_from_module
 from topwrap.model.interface import (
@@ -33,7 +32,7 @@ from topwrap.model.interface import (
     InterfaceMode,
 )
 from topwrap.model.misc import Identifier
-from topwrap.model.module import Module
+from topwrap.model.module import Implementation, Module
 
 all_intf_defs = [
     axi4lite_intf,
@@ -69,7 +68,7 @@ class TestInterfaceInference:
     def test_interface_parameters_from_different_expressions(
         self, interface_parameter_data: Path, parameterized_bus_definition: InterfaceDefinition
     ):
-        module = IPCoreDescriptionFrontend().parse_file(
+        module = ModuleDescriptionFrontend().parse_file(
             interface_parameter_data / "inference_child.yaml"
         )
         infer_interfaces_from_module(module, [parameterized_bus_definition])
@@ -89,7 +88,7 @@ class TestInterfaceInference:
         bbox = Module(
             id=Identifier(name="bbox"),
             ports=bbox_exts,
-            design=Design(),
+            implementation=Implementation.GENERATED,
         )
 
         infer_interfaces_from_module(bbox, all_intf_defs)
@@ -112,7 +111,7 @@ class TestInterfaceInference:
         bbox = Module(
             id=Identifier(name="bbox"),
             ports=bbox_exts,
-            design=Design(),
+            implementation=Implementation.GENERATED,
         )
 
         infer_interfaces_from_module(bbox, all_intf_defs)
@@ -135,7 +134,7 @@ class TestInterfaceInference:
         bbox = Module(
             id=Identifier(name="bbox"),
             ports=bbox_exts,
-            design=Design(),
+            implementation=Implementation.GENERATED,
         )
 
         infer_interfaces_from_module(bbox, all_intf_defs)
@@ -176,7 +175,7 @@ class TestInterfaceInference:
                     },
                 ),
             ],
-            design=Design(),
+            implementation=Implementation.GENERATED,
         )
 
         infer_interfaces_from_module(bbox, all_intf_defs)
@@ -197,7 +196,7 @@ class TestInterfaceInference:
         bbox = Module(
             id=Identifier(name="bbox"),
             ports=bbox_exts,
-            design=Design(),
+            implementation=Implementation.GENERATED,
         )
 
         infer_interfaces_from_module(bbox, all_intf_defs)
@@ -212,7 +211,7 @@ class TestInterfaceInference:
         bbox = Module(
             id=Identifier(name="bbox"),
             ports=bbox_exts,
-            design=Design(),
+            implementation=Implementation.GENERATED,
         )
 
         infer_interfaces_from_module(bbox, all_intf_defs)
@@ -229,7 +228,7 @@ class TestInterfaceInference:
         bbox = Module(
             id=Identifier(name="bbox"),
             ports=bbox_exts,
-            design=Design(),
+            implementation=Implementation.GENERATED,
         )
 
         infer_interfaces_from_module(bbox, all_intf_defs)
@@ -244,7 +243,7 @@ class TestInterfaceInference:
         bbox = Module(
             id=Identifier(name="bbox"),
             ports=bbox_exts,
-            design=Design(),
+            implementation=Implementation.GENERATED,
         )
 
         infer_interfaces_from_module(bbox, all_intf_defs)
@@ -266,7 +265,7 @@ class TestInterfaceInference:
         bbox = Module(
             id=Identifier(name="bbox"),
             ports=bbox_exts,
-            design=Design(),
+            implementation=Implementation.GENERATED,
         )
 
         infer_interfaces_from_module(bbox, all_intf_defs)
@@ -311,7 +310,7 @@ class TestInterfaceInference:
         bbox = Module(
             id=Identifier(name="bbox"),
             ports=bbox_exts,
-            design=Design(),
+            implementation=Implementation.GENERATED,
         )
 
         infer_interfaces_from_module(
@@ -350,7 +349,7 @@ class TestInterfaceInference:
             },
         )
 
-        backend = IpCoreDescriptionBackend()
+        backend = ModuleDescriptionBackend()
 
         out = backend.represent(sv_mod)
         [out] = backend.serialize(out)
@@ -360,6 +359,7 @@ class TestInterfaceInference:
         tree["signals"]["in"].sort(key=lambda x: x["name"])
 
         assert tree == {
+            "implementation": "external",
             "id": {
                 "library": "libdefault",
                 "name": "sram_wrapper",
@@ -598,7 +598,9 @@ class TestInterfaceInferenceTies:
             )
             for sig in lite.signals
         ]
-        return Module(id=Identifier(name="lite_dut"), ports=ports, design=Design())
+        return Module(
+            id=Identifier(name="lite_dut"), ports=ports, implementation=Implementation.GENERATED
+        )
 
     @pytest.mark.parametrize(
         "order",

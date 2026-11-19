@@ -12,7 +12,7 @@ from topwrap.backend.kpm.common import Positions
 from topwrap.backend.kpm.dataflow import KpmDataflowBackend
 from topwrap.backend.kpm.specification import KpmSpecificationBackend
 from topwrap.model.misc import Identifier
-from topwrap.model.module import Module
+from topwrap.model.module import Implementation, Module
 from topwrap.util import JsonType
 
 
@@ -51,8 +51,8 @@ class KpmBackend(Backend[KpmOutput]):
             positions=self.positions,
             merge_ports_into_intfs=self.merge_ports_into_intfs,
         )
-        if module.design is not None:
-            flow.represent_design(module.design, depth=self.depth)
+        if module.implementation is Implementation.GENERATED:
+            flow.represent_module(module, depth=self.depth)
         spec = flow.apply_subgraphs_to_spec(spec)
         flow = flow.build()
 

@@ -5,13 +5,11 @@ id:
   library: libdefault
   vendor: vendor
   name: DMATop
+implementation: external
 
 interfaces:
     AXIS_m0:
-        type:
-            name: axi4stream
-            vendor: vendor
-            library: libdefault
+        type: vendor:libdefault:axi4stream:0.1
         mode: manager
         signals:
             in:
@@ -23,10 +21,7 @@ interfaces:
                 tuser: io_write_tuser
 
     AXI_s0:
-        type:
-            name: axi4
-            vendor: vendor
-            library: libdefault
+        type: vendor:libdefault:axi4:0.1
         mode: subordinate
         signals:
             in:
@@ -52,10 +47,7 @@ interfaces:
                 rvalid: io_control_r_rvalid
 
     AXI_m1:
-        type:
-            name: axi4
-            vendor: vendor
-            library: libdefault
+        type: vendor:libdefault:axi4:0.1
         mode: manager
         signals:
             in:

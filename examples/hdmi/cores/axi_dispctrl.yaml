@@ -5,13 +5,11 @@ id:
   library: libdefault
   vendor: vendor
   name: axi_dispctrl
+implementation: external
 
 interfaces:
     S00_AXI:
-        type:
-            name: axi4lite
-            vendor: vendor
-            library: libdefault
+        type: vendor:libdefault:axi4lite:0.1
         mode: subordinate
         signals:
             in:
@@ -37,10 +35,7 @@ interfaces:
                 rvalid: s00_axi_rvalid
 
     S_AXIS:
-        type:
-            name: axi4stream
-            vendor: vendor
-            library: libdefault
+        type: vendor:libdefault:axi4stream:0.1
         mode: subordinate
         signals:
             in:

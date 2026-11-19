@@ -1,37 +1,51 @@
-clock_domains:
-  default:
-    signal: clk
-  fast:
-    signal: fast_clk
-
-reset_domains:
-  default:
-    signal: rst
-    polarity: active high
-
-connections:
-  interfaces:
-    receiver:
-      io: [cdc, io_b]
+id:
+  name: top
+  vendor: vendor
+  library: libdefault
+  version: '0.1'
+signals:
+  in:
+  - name: clk
+  - name: fast_clk
+  - name: rst
+structure:
+  ips:
     streamer:
-      io: [cdc, io_a]
-
-external:
-  ports:
-    in:
-      - clk
-      - rst
-      - fast_clk
-
-ips:
-  streamer:
-    file: file:ips/streamer.yaml
-    clocks:
-      clk: fast
-  receiver:
-    file: file:ips/receiver.yaml
-  cdc:
-    file: file:ips/cdc.yaml
-    clocks:
-      clk_a: fast
-      clk_b: default
+      file: file:ips/streamer.yaml
+      clocks:
+        clk: fast
+      resets:
+        rst: default
+    receiver:
+      file: file:ips/receiver.yaml
+      clocks:
+        clk: default
+      resets:
+        rst: default
+    cdc:
+      file: file:ips/cdc.yaml
+      clocks:
+        clk_a: fast
+        clk_b: default
+      resets:
+        rst: default
+  connections:
+    ports: {}
+    interfaces:
+      receiver:
+        io:
+        - cdc
+        - io_b
+      streamer:
+        io:
+        - cdc
+        - io_a
+  clock_domains:
+    default:
+      signal: clk
+    fast:
+      signal: fast_clk
+  reset_domains:
+    default:
+      signal: rst
+      polarity: active high

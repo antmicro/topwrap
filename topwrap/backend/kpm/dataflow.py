@@ -43,11 +43,10 @@ from topwrap.model.connections import (
     PortConnection,
     ResetPolarity,
 )
-from topwrap.model.design import ClockDomain, ModuleInstance, ResetDomain
 from topwrap.model.interconnect import Interconnect, InterconnectParams
 from topwrap.model.interface import Interface
 from topwrap.model.misc import Identifier, TranslationError
-from topwrap.model.module import Design, Module
+from topwrap.model.module import ClockDomain, Implementation, Module, ModuleInstance, ResetDomain
 from topwrap.util import JsonType
 
 
@@ -183,13 +182,13 @@ class KpmDataflowBackend:
                 node["subgraphId"] = subgraph_ids[node_key]
         return spec
 
-    def represent_design(self, design: Design, *, depth: int = 0) -> DataflowGraph:
+    def represent_module(self, design: Module, *, depth: int = 0) -> DataflowGraph:
         """
-        Make this dataflow represent the given `Design`
+        Make this dataflow represent the given generated `Module`
 
         :param design: The design
         :param depth: How many nested levels of subgraphs to generate to represent hierarchies.
-            Instances of modules that have an associated `Design` will be realised as subgraphs,
+            Instances of generated modules will be realised as subgraphs,
             instead of regular instances of nodes from the specification. This has its own
             limitations, such as not being able to set properties on subgraphs.
 
@@ -201,29 +200,27 @@ class KpmDataflowBackend:
         self._subgraph_counts.clear()
 
         graph = self.flow.create_graph()
-        graph._id = str(
-            uuid.uuid5(uuid.NAMESPACE_URL, f"topwrap-kpm:{design.parent.id.combined()}")
-        )
-        return self._represent_design(design, graph, depth=depth)
+        graph._id = str(uuid.uuid5(uuid.NAMESPACE_URL, f"topwrap-kpm:{design.id.combined()}"))
+        return self._represent_module(design, graph, depth=depth)
 
-    def _represent_design(
-        self, design: Design, graph: DataflowGraph, depth: int = 0
+    def _represent_module(
+        self, design: Module, graph: DataflowGraph, depth: int = 0
     ) -> DataflowGraph:
-        if design.parent.id in self._positions:
-            positions = self._positions[design.parent.id]
+        if design.id in self._positions:
+            positions = self._positions[design.id]
         else:
             positions = Positions()
 
         ref: _REFTYPE = {}
-        self.add_id_node(graph, design.parent.id, positions)
+        self.add_id_node(graph, design.id, positions)
 
         for comp in design.components:
             self.add_component(graph, comp, depth, ref, positions)
 
-        for ext_intf in design.parent.interfaces:
+        for ext_intf in design.interfaces:
             self.add_external(graph, ext_intf, ref, positions)
 
-        for ext_port in design.parent.non_intf_ports():
+        for ext_port in design.non_intf_ports():
             self.add_external(graph, ext_port, ref, positions)
 
         for conn in design.connections:
@@ -259,7 +256,9 @@ class KpmDataflowBackend:
         node_name = self._nodeids.get(comp.module.id.combined())
         module_key = comp.module.id.combined()
 
-        use_subgraph = (depth != 0 and comp.module.design is not None) or node_name is None
+        use_subgraph = (
+            depth != 0 and comp.module.implementation is Implementation.GENERATED
+        ) or node_name is None
 
         if use_subgraph:
             subg = self._subgraphs.get(comp.module)
@@ -273,9 +272,7 @@ class KpmDataflowBackend:
                 subg.name = comp.module.id.name
                 self._subgraphs[comp.module] = subg
                 self._subgraph_ids.setdefault(module_key, subg.id)
-                des = Design()
-                des.parent = comp.module
-                self._represent_design(comp.module.design or des, subg, depth - 1)
+                self._represent_module(comp.module, subg, depth - 1)
 
             node = graph.create_node(
                 name=node_name or comp.module.id.name,

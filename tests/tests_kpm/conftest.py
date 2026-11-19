@@ -68,7 +68,7 @@ def all_design_specifications() -> Dict[str, JsonType]:
         spec = KpmSpecificationBackend.default()
         modules = frontend.parse_files([design]).modules
         design_module = modules[0]
-        design_module.design.update_interconnects_from_memory_maps()
+        design_module.update_interconnects_from_memory_maps()
         spec.add_module(design_module, recursive=True)
         specs[name] = spec.build()
 

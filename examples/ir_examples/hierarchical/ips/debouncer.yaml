@@ -2,6 +2,7 @@ id:
   name: debouncer
   vendor: vendor
   library: libdefault
+implementation: external
 
 parameters:
   GRACE: 1000

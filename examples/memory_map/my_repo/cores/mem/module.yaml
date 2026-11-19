@@ -2,6 +2,7 @@ id:
   library: libdefault
   name: mem
   vendor: vendor
+implementation: external
 interfaces:
   mem_bus:
     mode: subordinate
@@ -19,10 +20,7 @@ interfaces:
         ack: {name: mem_bus_ack}
         dat_r: {bound: ['31', '0'], name: mem_bus_dat_r}
         err: {name: mem_bus_err}
-    type:
-      name: wishbone
-      vendor: vendor
-      library: libdefault
+    type: vendor:libdefault:wishbone:0.1
 parameters:
   aw: $clog2(depth)
   depth: '256'

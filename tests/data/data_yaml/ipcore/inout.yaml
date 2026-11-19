@@ -2,6 +2,7 @@ id:
   name: inout
   library: libdefault
   vendor: vendor
+implementation: external
 
 signals:
   inout:

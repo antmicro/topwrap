@@ -23,7 +23,6 @@ from topwrap.model.connections import (
     ReferencedInterface,
     ReferencedPort,
 )
-from topwrap.model.design import Design, ModuleInstance
 from topwrap.model.hdl_types import (
     Bit,
     Bits,
@@ -40,7 +39,7 @@ from topwrap.model.interface import (
     InterfaceSignalConfiguration,
 )
 from topwrap.model.misc import ElaboratableValue, Identifier, ObjectId, Parameter
-from topwrap.model.module import Module
+from topwrap.model.module import Implementation, Module, ModuleInstance
 
 
 class IpXactFrontend(Frontend):
@@ -123,6 +122,13 @@ class IpXactFrontend(Frontend):
         """Returns parsed module and dict with UUIDs mapped to parameters"""
         id = self._vlnv_to_identifier(comp)
         ir_module = Module(id=id)
+        instantiations = comp.model.instantiations if comp.model else None
+        if (
+            instantiations
+            and instantiations.designConfigurationInstantiation
+            and not instantiations.componentInstantiation
+        ):
+            ir_module.implementation = Implementation.GENERATED
 
         # component has two concept of parameters, one for IPXACT parameters and second for RTL
         # parameters
@@ -225,7 +231,7 @@ class IpXactFrontend(Frontend):
 
         return ir_module, parameter_id_to_parameter
 
-    def _parse_design_interconnections(self, des: ipxact.design, module: Module, ir_des: Design):
+    def _parse_design_interconnections(self, des: ipxact.design, module: Module, ir_des: Module):
         if des.interconnections:
             for interconnection in des.interconnections.interconnection:
                 ref_ifaces = []
@@ -269,7 +275,7 @@ class IpXactFrontend(Frontend):
                 conn = InterfaceConnection(ref_ifaces[0], ref_ifaces[1])
                 ir_des.add_connection(conn)
 
-    def _parse_design_adHocConnections(self, des: ipxact.design, module: Module, ir_des: Design):
+    def _parse_design_adHocConnections(self, des: ipxact.design, module: Module, ir_des: Module):
         if des.adHocConnections:
             for adHocConnection in des.adHocConnections.adHocConnection:
                 ref_ports = []
@@ -325,8 +331,7 @@ class IpXactFrontend(Frontend):
         modules: Dict[Identifier, Module],
         uuid_to_param: Dict[str, Parameter],
     ):
-        ir_des = Design()
-        # `ir_des.parent` need to be set by caller
+        ir_des = module
 
         if des.componentInstances:
             for componentInstance in des.componentInstances.componentInstance:
@@ -499,10 +504,7 @@ class IpXactFrontend(Frontend):
                 )
             module_with_that_design = modules_with_design[design_conf_id]
             with self._wrap_parse_errors(source):
-                ir_des = self._parse_design(
-                    parsed, module_with_that_design, all_modules, uuid_to_param
-                )
-            module_with_that_design.design = ir_des
+                self._parse_design(parsed, module_with_that_design, all_modules, uuid_to_param)
 
         return FrontendParseOutput(
             interfaces=list(ipxact_interface_definitions.values()),

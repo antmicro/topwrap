@@ -1,36 +1,53 @@
-ips:
-  axi_bridge:
-    file: cores/axi_axil_adapter.yaml
-    parameters:
-      ADDR_WIDTH: 32
-      AXIL_DATA_WIDTH: 32
-      AXIL_STRB_WIDTH: AXIL_DATA_WIDTH/8
-      AXI_DATA_WIDTH: 32
-      AXI_ID_WIDTH: 12
-      AXI_STRB_WIDTH: AXI_DATA_WIDTH/8
-  litex_pwm_top:
-    file: file:cores/litex_pwm.yaml
-  ps7:
-    file: file:cores/ps7.yaml
-
-connections:
-  ports:
+id:
+  name: top
+  vendor: vendor
+  library: libdefault
+  version: '0.1'
+signals:
+  out:
+  - name: pwm
+structure:
+  ips:
     axi_bridge:
-      clk: [ps7, FCLK0]
-      rst: [ps7, FCLK_RESET0_N]
+      file: cores/axi_axil_adapter.yaml
+      parameters:
+        ADDR_WIDTH: 32
+        AXIL_DATA_WIDTH: 32
+        AXIL_STRB_WIDTH: AXIL_DATA_WIDTH/8
+        AXI_DATA_WIDTH: 32
+        AXI_ID_WIDTH: 12
+        AXI_STRB_WIDTH: AXI_DATA_WIDTH/8
     litex_pwm_top:
-      pwm: pwm
-      sys_clk: [ps7, FCLK0]
-      sys_rst: [ps7, FCLK_RESET0_N]
+      file: file:cores/litex_pwm.yaml
     ps7:
-      MAXIGP0ACLK: [ps7, FCLK0]
-  interfaces:
-    axi_bridge:
-      s_axi: [ps7, M_AXI_GP0]
-    litex_pwm_top:
-      s_axi: [axi_bridge, m_axi]
-
-external:
-  ports:
-    out:
-      - pwm
+      file: file:cores/ps7.yaml
+  connections:
+    ports:
+      axi_bridge:
+        clk:
+        - ps7
+        - FCLK0
+        rst:
+        - ps7
+        - FCLK_RESET0_N
+      litex_pwm_top:
+        pwm: pwm
+        sys_clk:
+        - ps7
+        - FCLK0
+        sys_rst:
+        - ps7
+        - FCLK_RESET0_N
+      ps7:
+        MAXIGP0ACLK:
+        - ps7
+        - FCLK0
+    interfaces:
+      axi_bridge:
+        s_axi:
+        - ps7
+        - M_AXI_GP0
+      litex_pwm_top:
+        s_axi:
+        - axi_bridge
+        - m_axi

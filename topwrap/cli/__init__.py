@@ -14,9 +14,10 @@ from cyclopts.types import ExistingDirectory, ExistingFile
 
 import topwrap.logger
 from topwrap import __version__
-from topwrap.backend.yaml.common.ip_core_schema import IPCoreDescription
-from topwrap.frontend.yaml.design import DesignDescriptionFrontendException
-from topwrap.frontend.yaml.ip_core import IPCoreDescriptionFrontend
+from topwrap.frontend.yaml.module import (
+    ModuleDescriptionFrontend,
+    ModuleDescriptionFrontendException,
+)
 from topwrap.library import interface_definitions, module_index
 from topwrap.model.interface import InterfaceDefinition
 from topwrap.model.misc import Identifier
@@ -117,7 +118,7 @@ def cmd(
                 cli_args.extend(["--include", inc])
             return cli(cli_args)
         return cli(processed_tokens)
-    except DesignDescriptionFrontendException as err:
+    except ModuleDescriptionFrontendException as err:
         while err is not None:
             logger.error(err)
             err = err.__cause__
@@ -149,8 +150,7 @@ def load_modules_from_repos() -> Iterable[Module]:
 
     for vlnv, path in module_index().items():
         try:
-            desc = IPCoreDescription.load(path)
-            modules.append(IPCoreDescriptionFrontend().parse(path, desc))
+            modules.append(ModuleDescriptionFrontend().parse_file(path))
         except Exception as e:
             logger.error(f"Could not load module '{vlnv}' from a library ({path}): {e}")
             failed = True

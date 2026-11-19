@@ -3,14 +3,14 @@
 
 id:
   name: child
+implementation: external
 
 parameters:
   WIDTH: 32
 
 interfaces:
   bus:
-    type:
-      name: test_bus
+    type: vendor:libdefault:test_bus:0.1
     mode: subordinate
     parameters:
       WIDTH: WIDTH

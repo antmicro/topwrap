@@ -8,8 +8,7 @@ import pytest
 
 from tests.data.data_ir.inference.bbox_if import bbox_intf
 from topwrap.model.connections import Port, PortDirection
-from topwrap.model.design import Design
-from topwrap.model.inference.port import (
+from topwrap.model.inference.port_selector import (
     PortSelector,
     PortSelectorOp,
     PortSelectorOpT,
@@ -18,7 +17,7 @@ from topwrap.model.interface import (
     InterfaceMode,
 )
 from topwrap.model.misc import Identifier
-from topwrap.model.module import Module
+from topwrap.model.module import Implementation, Module
 
 TEST_SELECTORS_BASIC = [
     "foo",
@@ -127,6 +126,6 @@ class TestPortSelector:
             bbox = Module(
                 id=Identifier(name="bbox"),
                 ports=bbox_exts,
-                design=Design(),
+                implementation=Implementation.GENERATED,
             )
-            sel.make_referenced_port(bbox, InterfaceMode.MANAGER, bbox_intf.signals[0])
+            sel.resolve_and_check(bbox, InterfaceMode.MANAGER, bbox_intf.signals[0])

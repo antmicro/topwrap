@@ -5,6 +5,7 @@ id:
   vendor: vendor
   library: libdefault
   name: mem
+implementation: external
 
 signals:
   in:
@@ -14,8 +15,7 @@ signals:
 
 interfaces:
   s_wishbone:
-    type:
-      name: wishbone
+    type: vendor:libdefault:wishbone:0.1
     mode: subordinate
     signals:
       in:

@@ -2,6 +2,7 @@ id:
   library: libdefault
   name: c_mod_1
   vendor: vendor
+implementation: external
 parameters:
   MAX_VALUE: '32'
 signals:

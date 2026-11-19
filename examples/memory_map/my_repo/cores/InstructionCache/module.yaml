@@ -2,6 +2,7 @@ id:
   library: libdefault
   name: InstructionCache
   vendor: vendor
+implementation: external
 signals:
   in:
   - {bound: ['31', '0'], name: io_cpu_fill_payload}

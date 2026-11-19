@@ -6,6 +6,7 @@ from typing import Any, Dict, Literal, Optional, Union
 import marshmallow
 import marshmallow_dataclass
 
+from topwrap.backend.yaml.common.identifier_field import IdentifierField
 from topwrap.backend.yaml.common.types import ComplexParameter, YamlBounds
 from topwrap.common_serdes import (
     MarshmallowDataclassExtensions,
@@ -58,7 +59,7 @@ InterfaceParameter = Optional[Union[ComplexParameter, int, str]]
 class InterfaceDefinitionDescription(MarshmallowDataclassExtensions):
     """Interface described in YAML interface definition file"""
 
-    id: Identifier
+    id: Identifier = ext_field(marshmallow_field=IdentifierField())
     signals: (
         InterfaceDefinitionSignalsDescription | dict[str, InterfaceDefinitionSignalDescription]
     ) = ext_field(inline_depth=2)

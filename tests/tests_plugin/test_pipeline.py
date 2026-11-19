@@ -7,9 +7,8 @@ from typing import Optional, cast
 import pytest
 from pyfakefs.fake_filesystem import FakeFilesystem
 
-from topwrap.model.design import Design
 from topwrap.model.misc import Identifier
-from topwrap.model.module import Module
+from topwrap.model.module import Implementation, Module
 from topwrap.plugin.base import (
     BasePlugin,
     BuildContext,
@@ -53,7 +52,7 @@ class MockInputStage(InputStage):
         if design_source:
             assert isinstance(design_source, StringSource)
             mod = Module(id=Identifier(design_source.content))
-            mod.design = Design()
+            mod.implementation = Implementation.GENERATED
             ctx.loaded_modules += [mod]
             ctx.top_module = mod
 
@@ -61,25 +60,25 @@ class MockInputStage(InputStage):
 class MockTransformation(Transformation):
     name: str = "Mock transformation"
 
-    def __init__(self, priority: int, design_only: bool, steps: list[str]):
+    def __init__(self, priority: int, generated_only: bool, steps: list[str]):
         self.priority = priority
-        self.design_only = design_only
+        self.generated_only = generated_only
         self.steps = steps
 
     def apply_transformation(self, mod: Module, ctx: BuildContext):
-        self.steps += [f"transform {mod.id.name} {self.priority} {self.design_only}"]
+        self.steps += [f"transform {mod.id.name} {self.priority} {self.generated_only}"]
 
 
 class MockValidation(Validation):
     name: str = "Mock validation"
 
-    def __init__(self, priority: int, design_only: bool, steps: list[str]):
+    def __init__(self, priority: int, generated_only: bool, steps: list[str]):
         self.priority = priority
-        self.design_only = design_only
+        self.generated_only = generated_only
         self.steps = steps
 
     def validate(self, mod: Module, ctx: BuildContext):
-        self.steps += [f"validate {mod.id.name} {self.priority} {self.design_only}"]
+        self.steps += [f"validate {mod.id.name} {self.priority} {self.generated_only}"]
 
 
 class MockOutputStage(OutputStage):

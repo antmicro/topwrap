@@ -5,6 +5,7 @@ id:
   vendor: vendor
   library: libdefault
   name: VexRiscv
+implementation: external
 
 signals:
   in:
@@ -17,8 +18,7 @@ signals:
 
 interfaces:
   m_dbus_wishbone:
-    type:
-      name: wishbone
+    type: vendor:libdefault:wishbone:0.1
     mode: manager
     signals:
       in:
@@ -35,8 +35,7 @@ interfaces:
         cti: [dBusWishbone_CTI, 2, 0]
         bte: [dBusWishbone_BTE, 1, 0]
   m_ibus_wishbone:
-    type:
-      name: wishbone
+    type: vendor:libdefault:wishbone:0.1
     mode: manager
     signals:
       in:

@@ -7,16 +7,7 @@ import itertools
 import re
 from dataclasses import dataclass
 from enum import Enum
-from typing import (
-    Annotated,
-    Any,
-    Iterator,
-    Mapping,
-    Optional,
-    Union,
-)
-
-import marshmallow
+from typing import Iterator, Union
 
 from topwrap.model.connections import ReferencedPort
 from topwrap.model.hdl_types import (
@@ -30,28 +21,6 @@ from topwrap.model.hdl_types import (
 from topwrap.model.interface import InterfaceMode, InterfaceSignal
 from topwrap.model.misc import ElaboratableValue
 from topwrap.model.module import Module
-
-
-class PortSelectorField(marshmallow.fields.Field):
-    def _serialize(
-        self, value: Optional[PortSelector], attr: Optional[str], obj: Any, **kwargs: Any
-    ) -> Optional[str]:
-        return str(value) if value is not None else None
-
-    def _deserialize(
-        self,
-        value: Optional[str],
-        attr: Optional[str],
-        data: Optional[Mapping[str, Any]],
-        **kwargs: Any,
-    ) -> Optional[PortSelector]:
-        try:
-            if value is not None:
-                return PortSelector.from_str(value)
-            else:
-                return None
-        except ValueError as e:
-            raise marshmallow.ValidationError(f"Malformed port selector: {str(e)}") from e
 
 
 class PortSelectorOp(Enum):
@@ -186,9 +155,23 @@ class PortSelector:
 
         return result
 
-    def make_referenced_port(
+    def resolve_and_check(
         self, module: Module, mode: InterfaceMode, signal: InterfaceSignal
     ) -> ReferencedPort:
+        """
+        Like :meth:`resolve`, but also check that the port direction matches ``signal``
+        in ``mode``.
+        """
+
+        ref = self.resolve(module)
+        if ref.io.direction != signal.modes[mode].direction:
+            raise ValueError(
+                f"Referenced module port '{self.port}' has wrong direction ({ref.io.direction} != "
+                f"{signal.modes[mode].direction})"
+            )
+        return ref
+
+    def resolve(self, module: Module) -> ReferencedPort:
         """
         Construct a :class:`ReferencedPort`, potentially with an instance of :class:`LogicSelect`
         based on the information contained in this selector.
@@ -197,12 +180,6 @@ class PortSelector:
         port = module.ports.find_by_name(self.port)
         if not port:
             raise ValueError(f"Port specification references non-existent port {self.port}")
-
-        if port.direction != signal.modes[mode].direction:
-            raise ValueError(
-                f"Referenced module port '{self.port}' has wrong direction ({port.direction} != "
-                f"{signal.modes[mode].direction})"
-            )
 
         ops = []
         cur = port.type
@@ -240,6 +217,3 @@ class PortSelector:
                 raise RuntimeError(f"Invalid operation kind '{kind}' in port selector")
 
         return ReferencedPort.external(port, LogicSelect(port.type, ops) if ops else None)
-
-
-PortSelectorT = Annotated[PortSelector, PortSelectorField]

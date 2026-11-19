@@ -69,7 +69,7 @@ class QuerableView(Sequence[_E]):
     """
     A lightweight proxy for exploring sequences of elements
     or concatenations of multiple sequences of elements
-    in our IR, e.g. `Design.components`, `Module.ios`, etc.
+    in our IR, e.g. `Module.components`, `Module.ios`, etc.
     that has convenient methods for finding specific entries,
     for example by their name, which can replace such cumbersome constructs:
 

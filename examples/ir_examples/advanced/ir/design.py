@@ -9,7 +9,6 @@ from topwrap.model.connections import (
     ReferencedInterface,
     ReferencedPort,
 )
-from topwrap.model.design import Design, ModuleInstance
 from topwrap.model.hdl_types import (
     Bits,
     BitStruct,
@@ -22,7 +21,7 @@ from topwrap.model.hdl_types import (
 )
 from topwrap.model.interface import Interface, InterfaceMode, InterfaceSignal
 from topwrap.model.misc import ElaboratableValue, Identifier, ObjectId, Parameter, QuerableView
-from topwrap.model.module import Module
+from topwrap.model.module import Implementation, Module, ModuleInstance
 
 from .proc import proc_mod
 from .seq_sci_bridge import seq_sci_mod
@@ -118,98 +117,87 @@ module = Module(
         Parameter(name="CIF_ADDR_WIDTH", default_value=ElaboratableValue(32)),
         Parameter(name="CIF_DATA_WIDTH", default_value=ElaboratableValue(64)),
     ],
-    design=Design(
-        components=[sseq, seq_to_sci, proc],
-        connections=[
-            ConstantConnection(
-                source=ElaboratableValue(0x34256), target=ReferencedPort.external(hw_id)
+    implementation=Implementation.GENERATED,
+    components=[sseq, seq_to_sci, proc],
+    connections=[
+        ConstantConnection(
+            source=ElaboratableValue(0x34256), target=ReferencedPort.external(hw_id)
+        ),
+        PortConnection(
+            source=ReferencedPort.external(
+                io=char_streams,
+                select=LogicSelect(logic=char_streams.type, ops=[LogicFieldSelect(a_strf)]),
             ),
-            PortConnection(
-                source=ReferencedPort.external(
-                    io=char_streams,
-                    select=LogicSelect(logic=char_streams.type, ops=[LogicFieldSelect(a_strf)]),
-                ),
-                target=ReferencedPort(
-                    instance=sseq,
-                    io=(port := sseq_mod.ports.find_by_name_or_error("str")),
-                    select=LogicSelect(
-                        logic=port.type,
-                        ops=[
-                            LogicBitSelect(
-                                Dimensions(ElaboratableValue(127), ElaboratableValue(64))
-                            )
-                        ],
-                    ),
+            target=ReferencedPort(
+                instance=sseq,
+                io=(port := sseq_mod.ports.find_by_name_or_error("str")),
+                select=LogicSelect(
+                    logic=port.type,
+                    ops=[LogicBitSelect(Dimensions(ElaboratableValue(127), ElaboratableValue(64)))],
                 ),
             ),
-            PortConnection(
-                source=ReferencedPort.external(
-                    io=char_streams,
-                    select=LogicSelect(logic=char_streams.type, ops=[LogicFieldSelect(b_strf)]),
-                ),
-                target=ReferencedPort(
-                    instance=sseq,
-                    io=(port := sseq_mod.ports.find_by_name_or_error("str")),
-                    select=LogicSelect(
-                        logic=port.type,
-                        ops=[
-                            LogicBitSelect(Dimensions(ElaboratableValue(63), ElaboratableValue(0)))
-                        ],
-                    ),
+        ),
+        PortConnection(
+            source=ReferencedPort.external(
+                io=char_streams,
+                select=LogicSelect(logic=char_streams.type, ops=[LogicFieldSelect(b_strf)]),
+            ),
+            target=ReferencedPort(
+                instance=sseq,
+                io=(port := sseq_mod.ports.find_by_name_or_error("str")),
+                select=LogicSelect(
+                    logic=port.type,
+                    ops=[LogicBitSelect(Dimensions(ElaboratableValue(63), ElaboratableValue(0)))],
                 ),
             ),
-            PortConnection(
-                source=ReferencedPort(
-                    instance=sseq, io=sseq_mod.ports.find_by_name_or_error("byte")
-                ),
-                target=ReferencedPort(
-                    instance=seq_to_sci, io=seq_sci_mod.ports.find_by_name_or_error("byte")
+        ),
+        PortConnection(
+            source=ReferencedPort(instance=sseq, io=sseq_mod.ports.find_by_name_or_error("byte")),
+            target=ReferencedPort(
+                instance=seq_to_sci, io=seq_sci_mod.ports.find_by_name_or_error("byte")
+            ),
+        ),
+        PortConnection(
+            source=ReferencedPort(
+                instance=sseq, io=sseq_mod.ports.find_by_name_or_error("control")
+            ),
+            target=ReferencedPort(
+                instance=seq_to_sci, io=seq_sci_mod.ports.find_by_name_or_error("control")
+            ),
+        ),
+        InterfaceConnection(
+            source=ReferencedInterface(
+                instance=seq_to_sci, io=seq_sci_mod.interfaces.find_by_name_or_error("SCI")
+            ),
+            target=ReferencedInterface(
+                instance=proc, io=proc_mod.interfaces.find_by_name_or_error("SCI")
+            ),
+        ),
+        PortConnection(
+            source=ReferencedPort(
+                instance=proc,
+                io=(port := proc_mod.ports.find_by_name_or_error("cows")),
+                select=LogicSelect(
+                    logic=port.type,
+                    ops=[LogicFieldSelect(cast(BitStruct, port.type).fields[0])],
                 ),
             ),
-            PortConnection(
-                source=ReferencedPort(
-                    instance=sseq, io=sseq_mod.ports.find_by_name_or_error("control")
-                ),
-                target=ReferencedPort(
-                    instance=seq_to_sci, io=seq_sci_mod.ports.find_by_name_or_error("control")
-                ),
+            target=ReferencedPort.external(io=cow_out),
+        ),
+        InterfaceConnection(
+            source=ReferencedInterface.external(sci_ctrl_inst),
+            target=ReferencedInterface(
+                instance=proc,
+                io=proc_mod.interfaces.find_by_name_or_error("externally_controlled_SCI"),
             ),
-            InterfaceConnection(
-                source=ReferencedInterface(
-                    instance=seq_to_sci, io=seq_sci_mod.interfaces.find_by_name_or_error("SCI")
-                ),
-                target=ReferencedInterface(
-                    instance=proc, io=proc_mod.interfaces.find_by_name_or_error("SCI")
-                ),
-            ),
-            PortConnection(
-                source=ReferencedPort(
-                    instance=proc,
-                    io=(port := proc_mod.ports.find_by_name_or_error("cows")),
-                    select=LogicSelect(
-                        logic=port.type,
-                        ops=[LogicFieldSelect(cast(BitStruct, port.type).fields[0])],
-                    ),
-                ),
-                target=ReferencedPort.external(io=cow_out),
-            ),
-            InterfaceConnection(
-                source=ReferencedInterface.external(sci_ctrl_inst),
-                target=ReferencedInterface(
-                    instance=proc,
-                    io=proc_mod.interfaces.find_by_name_or_error("externally_controlled_SCI"),
-                ),
-            ),
-            PortConnection(
-                source=ReferencedPort.external(io=clk),
-                target=ReferencedPort(
-                    instance=proc, io=proc_mod.ports.find_by_name_or_error("clk")
-                ),
-            ),
-            InterfaceConnection(
-                source=ReferencedInterface.external(sci_extcon_man),
-                target=ReferencedInterface.external(sci_extcon_sub),
-            ),
-        ],
-    ),
+        ),
+        PortConnection(
+            source=ReferencedPort.external(io=clk),
+            target=ReferencedPort(instance=proc, io=proc_mod.ports.find_by_name_or_error("clk")),
+        ),
+        InterfaceConnection(
+            source=ReferencedInterface.external(sci_extcon_man),
+            target=ReferencedInterface.external(sci_extcon_sub),
+        ),
+    ],
 )

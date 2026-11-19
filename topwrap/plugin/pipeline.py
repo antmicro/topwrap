@@ -7,7 +7,7 @@ from typing import Optional
 
 from topwrap.cli import load_interfaces_from_repos, load_modules_from_repos
 from topwrap.config import library_scope
-from topwrap.model.module import Module
+from topwrap.model.module import Implementation, Module
 from topwrap.plugin.base import (
     BasePlugin,
     BuildContext,
@@ -31,14 +31,13 @@ from topwrap.plugin.steps import (
     KpmDataflowOutputStage,
     KpmInputStage,
     KpmSpecificationOutputStage,
-    MemoryMapTransformation,
     OutputStage,
     SystemVerilogOutputStage,
     Transformation,
     Validation,
-    YamlDesignOutputStage,
+    YamlDeclarationOutputStage,
     YamlInputStage,
-    YamlIpOutputStage,
+    YamlModuleOutputStage,
 )
 from topwrap.util import JsonType, get_config
 
@@ -151,15 +150,15 @@ class BuildPipeline:
 
     def _evaluate_validation(self, v: Validation, mod: Module):
         exceptions = []
-        if v.design_only and mod.design is None:
+        if v.generated_only and mod.implementation is not Implementation.GENERATED:
             return []
         logger.info(f"Running validation: {v.name} on module {mod.id}")
         try:
             v.validate(mod, self.ctx)
         except ValidationException as e:
             exceptions.append((v.name, e, v.log_level))
-        if v.recursive and mod.design:
-            for comp in mod.design.components:
+        if v.recursive:
+            for comp in mod.components:
                 exceptions.extend(self._evaluate_validation(v, comp.module))
         return exceptions
 
@@ -167,7 +166,7 @@ class BuildPipeline:
         self.plugin_manager.trigger(BasePlugin.pre_transform, self.ctx)
         for t in self.transformations:
             for mod in self.ctx.loaded_modules:
-                if t.design_only and mod.design is None:
+                if t.generated_only and mod.implementation is not Implementation.GENERATED:
                     continue
                 logger.info(f"Running transformation: {t.name}")
                 t.apply_transformation(mod, self.ctx)
@@ -277,9 +276,7 @@ class BuildPipeline:
             inputs=[
                 YamlInputStage(),
             ],
-            transformations=[
-                MemoryMapTransformation(),
-            ],
+            transformations=[],
             validations=[
                 DomainAssignedValidation(logging.ERROR),
                 DomainDrivenValidationStage(logging.ERROR),
@@ -295,9 +292,7 @@ class BuildPipeline:
             inputs=[
                 YamlInputStage(),
             ],
-            transformations=[
-                MemoryMapTransformation(),
-            ],
+            transformations=[],
             validations=[
                 DomainAssignedValidation(logging.ERROR),
                 DomainDrivenValidationStage(logging.ERROR),
@@ -322,9 +317,7 @@ class BuildPipeline:
             inputs=[
                 KpmInputStage(),
             ],
-            transformations=[
-                MemoryMapTransformation(),
-            ],
+            transformations=[],
             validations=[
                 DomainAssignedValidation(logging.ERROR),
                 DomainDrivenValidationStage(logging.ERROR),
@@ -342,9 +335,7 @@ class BuildPipeline:
             inputs=[
                 KpmInputStage(target_subgraph),
             ],
-            transformations=[
-                MemoryMapTransformation(),
-            ],
+            transformations=[],
             validations=[
                 DomainAssignedValidation(logging.WARNING),
                 DomainDrivenValidationStage(logging.WARNING),
@@ -352,7 +343,7 @@ class BuildPipeline:
                 InterconnectHasClockReset(logging.WARNING),
             ],
             outputs=[
-                YamlDesignOutputStage(save_positions=True, positions_filename=positions_filename),
+                YamlModuleOutputStage(save_positions=True, positions_filename=positions_filename),
             ],
         )
 
@@ -364,9 +355,7 @@ class BuildPipeline:
             inputs=[
                 YamlInputStage(),
             ],
-            transformations=[
-                MemoryMapTransformation(),
-            ],
+            transformations=[],
             validations=[],
             outputs=[
                 KpmSpecificationOutputStage(output_path, hidden_layers=hidden_layers),
@@ -384,9 +373,7 @@ class BuildPipeline:
             inputs=[
                 YamlInputStage(),
             ],
-            transformations=[
-                MemoryMapTransformation(),
-            ],
+            transformations=[],
             validations=[],
             outputs=[
                 KpmDataflowOutputStage(
@@ -401,9 +388,7 @@ class BuildPipeline:
             inputs=[
                 YamlInputStage(),
             ],
-            transformations=[
-                MemoryMapTransformation(),
-            ],
+            transformations=[],
             validations=[],
             outputs=[
                 KpmSpecificationOutputStage(output_path),
@@ -412,14 +397,12 @@ class BuildPipeline:
         )
 
     @staticmethod
-    def yaml_design_ip_pipeline(filename: Optional[Path] = None):
+    def yaml_declaration_pipeline(filename: Optional[Path] = None):
         return BuildPipeline(
             inputs=[
                 YamlInputStage(),
             ],
-            transformations=[
-                MemoryMapTransformation(),
-            ],
+            transformations=[],
             validations=[],
-            outputs=[YamlIpOutputStage(filename)],
+            outputs=[YamlDeclarationOutputStage(filename)],
         )

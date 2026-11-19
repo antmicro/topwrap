@@ -3,6 +3,7 @@ id:
   name: advanced_top
   vendor: vendor
   version: '0.1'
+implementation: external
 interfaces:
   SCI_ctrl:
     mode: subordinate
@@ -65,8 +66,8 @@ parameters:
   CIF_DATA_WIDTH: '64'
 signals:
   in:
-    - {name: clk}
     - {name: char_streams, type: stream_struct}
+    - {name: clk}
   out:
     - {bound: ['7', '0'], name: cow_out}
     - {bound: ['31', '0'], name: hw_id}

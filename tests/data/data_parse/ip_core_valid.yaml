@@ -2,6 +2,7 @@ id:
   name: correct_core
   vendor: vendor
   library: libdefault
+implementation: external
 
 parameters:
   p1: 3
@@ -16,10 +17,7 @@ parameters:
 interfaces:
   intf1:
     size: 0x2f
-    type:
-      name: wishbone
-      vendor: vendor
-      library: libdefault
+    type: vendor:libdefault:wishbone:0.1
     mode: manager
     signals:
       out:

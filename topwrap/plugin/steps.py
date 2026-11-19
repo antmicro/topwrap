@@ -8,6 +8,7 @@ from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Optional, cast
 
+import yaml
 from typing_extensions import override
 
 from topwrap.backend.backend import BackendOutputInfo
@@ -16,16 +17,15 @@ from topwrap.backend.kpm.dataflow import KpmDataflowBackend
 from topwrap.backend.kpm.specification import KpmSpecificationBackend
 from topwrap.backend.sv.backend import SystemVerilogBackend
 from topwrap.backend.yaml.backend import (
-    DesignDescriptionBackend,
-    DesignPositionsBackend,
-    IpCoreDescriptionBackend,
+    ModuleDescriptionBackend,
+    ModulePositionsBackend,
 )
 from topwrap.config import _resolve_library_uris
 from topwrap.frontend.kpm.frontend import KpmFrontend
-from topwrap.frontend.yaml.design_schema import DesignDescription
 from topwrap.frontend.yaml.frontend import YamlFrontend
 from topwrap.fuse_helper import FuseSocBuilder
 from topwrap.library import fusesoc_core_of
+from topwrap.model.config import ConfigDescription
 from topwrap.model.module import Module
 from topwrap.plugin.base import (
     BuildContext,
@@ -35,6 +35,7 @@ from topwrap.plugin.base import (
     StringSource,
     ValidationException,
 )
+from topwrap.resource_field import PathContext
 from topwrap.util import JsonType, get_config
 
 logger = logging.getLogger(__name__)
@@ -67,9 +68,8 @@ class Transformation(ABC):
     #: Priority of the transformation. Transformations are applied in order of decreasing priority.
     priority: int
 
-    #: Flag determining whether the transformation is only to be applied to modules which contain
-    #: a design.
-    design_only: bool
+    #: Restrict this transformation to generated modules.
+    generated_only: bool
 
     @abstractmethod
     def apply_transformation(self, mod: Module, ctx: BuildContext):
@@ -88,9 +88,8 @@ class Validation(ABC):
     #: Priority of the validation. Validations are performed in order of decreasing priority.
     priority: int
 
-    #: Flag determining whether the validation is only to be performed on modules which contain
-    #: a design.
-    design_only: bool
+    #: Restrict this validation to generated modules.
+    generated_only: bool
 
     # The number corresponding to the log level of a validation check
     log_level: int
@@ -150,32 +149,32 @@ class YamlInputStage(InputStage):
 
         if design_source:
             if isinstance(design_source, FileSource):
-                frontend_output = frontend.parse_design_file(design_source.path)
+                frontend_output = frontend.parse_files([design_source.path])
             else:
                 assert isinstance(design_source, StringSource)
-                frontend_output = frontend.parse_design_str(design_source.content)
+                frontend_output = frontend.parse_str([design_source.content])
 
             ctx.top_module = frontend_output.modules[0]
             ctx.loaded_modules += [ctx.top_module]
             ctx.positions.update(frontend_output.positions)
 
-            if ctx.top_module.design is None:
-                raise BuildException(
-                    f"Parsing design source {design_source} did not yield a design."
-                )
-
     @override
     def pre_parse_input(self, design_source: Optional[Source], sources: list[Source]):
         if design_source:
             if isinstance(design_source, FileSource):
-                design = DesignDescription.load(design_source.path)
+                raw = yaml.safe_load(design_source.path.read_text()) or {}
                 base = design_source.path.parent
             else:
                 assert isinstance(design_source, StringSource)
-                design = DesignDescription.from_yaml(design_source.content)
+                raw = yaml.safe_load(design_source.content) or {}
                 base = Path()
 
-            config_options = design.config
+            schema = ConfigDescription.Schema()
+            if isinstance(design_source, FileSource):
+                schema.context[PathContext.CONTEXT_LOAD.value] = design_source.path
+            config_options = (
+                cast(ConfigDescription, schema.load(raw["config"])) if raw.get("config") else None
+            )
             if config_options:
                 get_config().update_repo(config_options.repositories)
                 get_config().update_libraries(_resolve_library_uris(config_options.libraries, base))
@@ -229,25 +228,14 @@ class KpmInputStage(InputStage):
 
         ctx.loaded_modules += output.modules
         if design_source:
-            ctx.top_module = frontend.get_top_design(output.modules).parent
+            ctx.top_module = frontend.get_top_module(output.modules)
         ctx.positions.update(output.positions)
-
-
-class MemoryMapTransformation(Transformation):
-    name: str = "Apply memory maps to interconnects"
-    priority: int = 0
-    design_only: bool = True
-
-    @override
-    def apply_transformation(self, mod: Module, ctx: BuildContext):
-        assert mod.design is not None
-        mod.design.update_interconnects_from_memory_maps()
 
 
 class InterfaceFlattenTransformation(Transformation):
     name = "Flatten all interface modports on the module into plain ports"
     priority = 0
-    design_only = False
+    generated_only = False
 
     @override
     def apply_transformation(self, mod: Module, ctx: BuildContext):
@@ -265,6 +253,11 @@ class SystemVerilogOutputStage(OutputStage):
     def write_output_to(self, target_dir: Path, ctx: BuildContext):
         if ctx.top_module is None:
             raise BuildException("SystemVerilog output requires a top module")
+        if not ctx.top_module.has_structure:
+            raise BuildException(
+                f"Module '{ctx.top_module.id.name}' has no structure, so there is no "
+                "SystemVerilog to generate"
+            )
 
         backend = SystemVerilogBackend()
         repr = backend.represent(ctx.top_module)
@@ -353,10 +346,8 @@ class KpmSpecificationOutputStage(OutputStage):
 
         spec = spec.build()
         if ctx.top_module:
-            assert ctx.top_module.design
-
             flow = KpmDataflowBackend(spec, disabled_layers=list(self.hidden_layers))
-            flow.represent_design(ctx.top_module.design, depth=-1)
+            flow.represent_module(ctx.top_module, depth=-1)
             spec = flow.apply_subgraphs_to_spec(spec)
 
         assert self.name not in ctx.outputs
@@ -394,8 +385,6 @@ class KpmDataflowOutputStage(OutputStage):
         if ctx.top_module is None:
             raise BuildException("KPM dataflow output requires a top module")
 
-        assert ctx.top_module.design
-
         if not self.specification:
             spec = KpmSpecificationBackend.default()
             for module in ctx.all_modules:
@@ -416,7 +405,7 @@ class KpmDataflowOutputStage(OutputStage):
         flow = KpmDataflowBackend(
             self.specification, positions=ctx.positions, disabled_layers=list(self.hidden_layers)
         )
-        flow.represent_design(ctx.top_module.design, depth=-1)
+        flow.represent_module(ctx.top_module, depth=-1)
 
         self.specification = flow.apply_subgraphs_to_spec(self.specification)
 
@@ -438,8 +427,8 @@ class KpmDataflowOutputStage(OutputStage):
                 f.write(json.dumps(flow))
 
 
-class YamlDesignOutputStage(OutputStage):
-    name: str = "Design YAML"
+class YamlModuleOutputStage(OutputStage):
+    name: str = "Module YAML"
 
     save_positions: bool
 
@@ -450,19 +439,17 @@ class YamlDesignOutputStage(OutputStage):
     @override
     def generate_output(self, ctx: BuildContext):
         if ctx.top_module is None:
-            raise BuildException("Design YAML output requires a top module")
-
-        assert ctx.top_module.design
+            raise BuildException("Module YAML output requires a top module")
 
         if self.save_positions:
-            pos_backend = DesignPositionsBackend()
-            fname = self.positions_filename or ctx.top_module.id.name
+            pos_backend = ModulePositionsBackend()
+            fname = self.positions_filename or ctx.top_module.id.combined()
             repr_pos = pos_backend.represent(fname, ctx.positions)
             out_pos = next(pos_backend.serialize(repr_pos))
         else:
             out_pos = None
 
-        des_backend = DesignDescriptionBackend(positions_file=out_pos and Path(out_pos.filename))
+        des_backend = ModuleDescriptionBackend(positions_file=out_pos and Path(out_pos.filename))
         repr_des = des_backend.represent(ctx.top_module)
         out_des = next(des_backend.serialize(repr_des))
 
@@ -482,8 +469,8 @@ class YamlDesignOutputStage(OutputStage):
             out_pos.save(target_dir)
 
 
-class YamlIpOutputStage(OutputStage):
-    name: str = "IP Description YAML"
+class YamlDeclarationOutputStage(OutputStage):
+    name: str = "Module declaration YAML"
 
     filename: Optional[Path] = None
 
@@ -497,11 +484,9 @@ class YamlIpOutputStage(OutputStage):
     @override
     def generate_output(self, ctx: BuildContext):
         if ctx.top_module is None:
-            raise BuildException("IP description output requires a top module")
+            raise BuildException("Module declaration output requires a top module")
 
-        assert ctx.top_module.design
-
-        ip_backend = IpCoreDescriptionBackend()
+        ip_backend = ModuleDescriptionBackend(include_structure=False)
         repr_ip = ip_backend.represent(ctx.top_module)
         out_ip = next(ip_backend.serialize(repr_ip))
 
@@ -519,7 +504,7 @@ class YamlIpOutputStage(OutputStage):
 class DomainAssignedValidation(Validation):
     name: str = "Check whether clock and reset domains are assigned"
     priority: int = 10
-    design_only: bool = True
+    generated_only: bool = True
     recursive = True
 
     def __init__(self, log_level: int):
@@ -527,12 +512,9 @@ class DomainAssignedValidation(Validation):
         super().__init__()
 
     def validate(self, mod: Module, ctx: BuildContext):
-        if mod.design is None:
-            raise BuildException("DomainAssignedValidation: design is None")
-
         msgs = []
 
-        for comp in mod.design.components:
+        for comp in mod.components:
             for clock_id, dom in comp.clocks.items():
                 if dom is None:
                     msgs.append(
@@ -554,7 +536,7 @@ class DomainAssignedValidation(Validation):
 class DomainDrivenValidationStage(Validation):
     name: str = "Check whether clock and reset domains are driven"
     priority: int = 10
-    design_only: bool = True
+    generated_only: bool = True
     recursive = True
 
     def __init__(self, log_level: int):
@@ -562,16 +544,13 @@ class DomainDrivenValidationStage(Validation):
         super().__init__()
 
     def validate(self, mod: Module, ctx: BuildContext):
-        if mod.design is None:
-            raise BuildException("DomainDrivenValidation: design is None")
-
         msgs = []
 
-        for dom in mod.design.clock_domains:
+        for dom in mod.clock_domains:
             if dom.clock is None:
                 msgs.append(f"Clock domain {dom.name} in module {mod.id} is not driven")
 
-        for dom in mod.design.reset_domains:
+        for dom in mod.reset_domains:
             if dom.reset is None:
                 msgs.append(f"Reset domain {dom.name} in module {mod.id} is not driven")
 
@@ -582,7 +561,7 @@ class DomainDrivenValidationStage(Validation):
 class InterconnectHasManagerSubordinateValidation(Validation):
     name: str = "Check whether each interconnect has at least one subordinate and one manager"
     priority: int = 10
-    design_only: bool = True
+    generated_only: bool = True
     recursive = True
 
     def __init__(self, log_level: int):
@@ -590,12 +569,9 @@ class InterconnectHasManagerSubordinateValidation(Validation):
         super().__init__()
 
     def validate(self, mod: Module, ctx: BuildContext):
-        if mod.design is None:
-            raise BuildException("InterconnectHasManagerSubordinateValidation: design is None")
-
         msgs = []
 
-        for intr in mod.design.interconnects:
+        for intr in mod.interconnects:
             if len(intr.managers) == 0:
                 msgs.append(f"Interconnect {intr.name} in module {mod.id} has no manager")
             if len(intr.subordinates) == 0:
@@ -608,7 +584,7 @@ class InterconnectHasManagerSubordinateValidation(Validation):
 class InterconnectHasClockReset(Validation):
     name: str = "Check whether each interconnect has a clock and a reset"
     priority: int = 10
-    design_only: bool = True
+    generated_only: bool = True
     recursive = True
 
     def __init__(self, log_level: int):
@@ -616,12 +592,9 @@ class InterconnectHasClockReset(Validation):
         super().__init__()
 
     def validate(self, mod: Module, ctx: BuildContext):
-        if mod.design is None:
-            raise BuildException("InterconnectHasClockReset: design is None")
-
         msgs = []
 
-        for intr in mod.design.interconnects:
+        for intr in mod.interconnects:
             if intr.clock is None:
                 msgs.append(f"Interconnect {intr.name} in module {mod.id} has no clock")
             if intr.reset is None:

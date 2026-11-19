@@ -3,6 +3,7 @@ id:
   name: simple_core_1
   vendor: vendor
   version: '0.1'
+implementation: external
 signals:
   in:
     - {name: rst}

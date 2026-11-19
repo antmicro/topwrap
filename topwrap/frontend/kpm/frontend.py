@@ -11,8 +11,7 @@ from topwrap.frontend.frontend import Frontend, FrontendMetadata, FrontendParseO
 from topwrap.frontend.kpm.common import KpmFrontendParseException
 from topwrap.frontend.kpm.dataflow import KpmDataflowFrontend
 from topwrap.frontend.kpm.specification import KpmSpecificationFrontend
-from topwrap.model.design import Design
-from topwrap.model.module import Module
+from topwrap.model.module import Implementation, Module
 
 
 class KpmFrontend(Frontend):
@@ -62,13 +61,13 @@ class KpmFrontend(Frontend):
 
         return FrontendParseOutput(modules=spec_mods, positions=positions)
 
-    def get_top_design(self, modules: Iterable[Module]) -> Design:
+    def get_top_module(self, modules: Iterable[Module]) -> Module:
         *_, design_module = modules
 
-        if not design_module.design:
+        if design_module.implementation is not Implementation.GENERATED:
             raise KpmFrontendParseException("Trying to get top design with no dataflow given")
 
-        return design_module.design
+        return design_module
 
     def set_target_subgraph(self, graph_id: str) -> None:
         self._target_subgraph_id = graph_id

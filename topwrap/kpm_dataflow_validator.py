@@ -61,8 +61,8 @@ class CheckResult:
     :param MessageType status: Check can be return one of three MessageTypes (OK, ERROR, WARNING)
 
         - OK - this status is set when check was successful
-        - WARNING - check have failed but it is possible to represent the graph in design yaml
-        - ERROR - it is not possible to represent graph in design yaml
+        - WARNING - check have failed but it is possible to represent the graph in module YAML
+        - ERROR - it is not possible to represent graph in module YAML
     :param int error_count: Number of errors if status is not OK
     :param str | None message: Message describing errors
     """
@@ -437,11 +437,8 @@ class DataflowValidator:
 
     def check_port_to_multiple_external_metanodes(self) -> CheckResult:
         """
-        Check for ports that have connections to multiple external metanodes.
-        Design schema allows only one connection between an IPcore/hierarchy port and an external
-        metanode.
-        The connection between the port and external metanode is a single entry, not a list that's
-        why we can't add more connections.
+        Module YAML stores one external connection per port.
+        Multiple external metanodes cannot share that connection entry.
         """
 
         check_name = "Ports with connections to multiple external metanodes"

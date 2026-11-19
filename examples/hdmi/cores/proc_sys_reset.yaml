@@ -5,6 +5,7 @@ id:
   library: libdefault
   vendor: vendor
   name: proc_sys_reset
+implementation: external
 
 signals:
     in:

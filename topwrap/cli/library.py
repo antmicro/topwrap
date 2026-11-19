@@ -13,19 +13,19 @@ from contextlib import contextmanager
 from typing import Iterator, Optional
 
 import cyclopts
+import yaml
 from cyclopts.types import ExistingFile
 
 from topwrap import library
 from topwrap.cli import library_cli
 from topwrap.config import _resolve_library_uris, library_scope
-from topwrap.frontend.yaml.design_schema import DesignDescription
 
 logger = logging.getLogger(__name__)
 
 
 @contextmanager
 def _design_config_scope(design: Optional[ExistingFile]) -> Iterator[None]:
-    """Temporarily add a design YAML's ``config: libraries:``.
+    """Temporarily add a module YAML's ``config: libraries:``.
 
     Paths are resolved relative to the design file, matching how the design
     frontend applies them during a build.
@@ -34,8 +34,8 @@ def _design_config_scope(design: Optional[ExistingFile]) -> Iterator[None]:
         yield
         return
 
-    desc = DesignDescription.load(design)
-    libraries = desc.config.libraries if desc.config is not None else {}
+    raw = yaml.safe_load(design.read_text()) or {}
+    libraries = (raw.get("config") or {}).get("libraries") or {}
     with library_scope(_resolve_library_uris(libraries, design.parent)):
         yield
 
@@ -105,7 +105,7 @@ def list_registered(*, design: Optional[ExistingFile] = None):
     Parameters
     ----------
     design
-        Also include the libraries from this design YAML's ``config:`` section.
+        Also include the libraries from this module YAML's ``config:`` section.
     """
     with _design_config_scope(design):
         libraries = library.list_libraries()
@@ -141,7 +141,7 @@ def list_modules(*, design: Optional[ExistingFile] = None):
     Parameters
     ----------
     design
-        Also include the libraries from this design YAML's ``config:`` section.
+        Also include the libraries from this module YAML's ``config:`` section.
     """
     _print_contents(modules=True, interfaces=False, design=design)
 
@@ -153,7 +153,7 @@ def list_interfaces(*, design: Optional[ExistingFile] = None):
     Parameters
     ----------
     design
-        Also include the libraries from this design YAML's ``config:`` section.
+        Also include the libraries from this module YAML's ``config:`` section.
     """
     _print_contents(modules=False, interfaces=True, design=design)
 
@@ -165,6 +165,6 @@ def list_all(*, design: Optional[ExistingFile] = None):
     Parameters
     ----------
     design
-        Also include the libraries from this design YAML's ``config:`` section.
+        Also include the libraries from this module YAML's ``config:`` section.
     """
     _print_contents(modules=True, interfaces=True, design=design)

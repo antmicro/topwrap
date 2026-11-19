@@ -7,7 +7,7 @@ from topwrap.model.connections import ReferencedInterface
 from topwrap.model.misc import ElaboratableValue, ModelBase
 
 if TYPE_CHECKING:
-    from topwrap.model.design import Design
+    from topwrap.model.module import Module
 
 
 class MemoryMapSubordinate(ModelBase):
@@ -23,7 +23,7 @@ class MemoryMapSubordinate(ModelBase):
 class MemoryMap(ModelBase):
     name: str
     map: dict[int, MemoryMapSubordinate]
-    parent: Optional["Design"]
+    parent: Optional["Module"]
 
     def __init__(self, name: str, map: dict[int, MemoryMapSubordinate]):
         super().__init__()

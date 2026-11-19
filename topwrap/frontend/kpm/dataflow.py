@@ -55,7 +55,6 @@ from topwrap.model.connections import (
     Reset,
     ResetPolarity,
 )
-from topwrap.model.design import ClockDomain, ModuleInstance, ResetDomain
 from topwrap.model.hdl_types import Bit, ElabvalueEvaluator, Logic
 from topwrap.model.interconnect import Interconnect
 from topwrap.model.interface import Interface
@@ -66,7 +65,7 @@ from topwrap.model.misc import (
     ObjectId,
     QuerableView,
 )
-from topwrap.model.module import Design, Module
+from topwrap.model.module import ClockDomain, Implementation, Module, ModuleInstance, ResetDomain
 from topwrap.util import JsonType, UnreachableError
 
 KpmIntfId = str
@@ -291,13 +290,13 @@ class KpmDataflowFrontend:
             id=Identifier(f"anon_{graph.id}"),
             refs=[FileReference(source)] if source else (),
         )
-        mod.design = Design()
+        mod.implementation = Implementation.GENERATED
 
         unrealised_intrs = list[Node]()
 
         for node in graph._nodes.values():
             if not is_metanode(node.name):
-                mod.design.add_component(self._create_mod_instance(source, graph, node, data))
+                mod.add_component(self._create_mod_instance(source, graph, node, data))
                 if node.position:
                     name = node.instance_name or node.name
                     data.positions_of(mod).components[name] = (node.position.x, node.position.y)
@@ -337,10 +336,10 @@ class KpmDataflowFrontend:
 
             for intf in node.interfaces:
                 if intf.external_name is not None:
-                    self._add_external(mod.design, KpmUniqueInterface(graph, intf), node, data)
+                    self._add_external(mod, KpmUniqueInterface(graph, intf), node, data)
 
         for node in unrealised_intrs:
-            mod.design.add_interconnect(self._create_interconnect(graph, node, data))
+            mod.add_interconnect(self._create_interconnect(graph, node, data))
             if node.position:
                 name = node.instance_name or node.name
                 data.positions_of(mod).interconnects[name] = (node.position.x, node.position.y)
@@ -356,7 +355,7 @@ class KpmDataflowFrontend:
         self._create_reset_domains(mod, data)
         self._realize_clock_reset_assignments(mod, data)
 
-        self._add_config(mod.id, mod.design)
+        self._add_config(mod.id, mod)
         return mod
 
     def _check_io_metanode(self, node: Node):
@@ -372,7 +371,7 @@ class KpmDataflowFrontend:
                 f"({node.id}) exposes the wrong interface"
             )
 
-    def _add_config(self, id: Identifier, des: Design):
+    def _add_config(self, id: Identifier, des: Module):
         if (config := self._confmap.get(id_to_kpm_name(id), None)) is not None:
             des.add_config(config)
 
@@ -382,7 +381,7 @@ class KpmDataflowFrontend:
         data: _KpmDataflowInstanceData,
         graph: DataflowGraph,
     ):
-        assert mod.design is not None
+        assert mod.implementation is Implementation.GENERATED
 
         for conn in graph._connections.values():
             from_uniq = KpmUniqueInterface(graph, conn.from_interface)
@@ -421,7 +420,7 @@ class KpmDataflowFrontend:
         mod: Module,
         data: _KpmDataflowInstanceData,
     ):
-        assert mod.design is not None
+        assert mod.implementation is Implementation.GENERATED
 
         for node in data.inverters:
             if node.id not in data.to_inverter_conns:
@@ -472,21 +471,21 @@ class KpmDataflowFrontend:
                 data.positions_of(mod).inverters[key] = (node.position.x, node.position.y)
 
     def _realize_connections(self, mod: Module, data: _KpmDataflowInstanceData):
-        assert mod.design
+        assert mod.implementation is Implementation.GENERATED
 
         p_cons = data.pending_connections.get(mod._id, [])
         i_cons = data.inferred_cons.get(mod._id, [])
 
         for con in p_cons:
             inferred = con in i_cons
-            mod.design.add_connection(self._create_connection(con[0], con[1], con[2], inferred))
+            mod.add_connection(self._create_connection(con[0], con[1], con[2], inferred))
 
     def _create_clock_domains(
         self,
         mod: Module,
         data: _KpmDataflowInstanceData,
     ):
-        assert mod.design is not None
+        assert mod.implementation is Implementation.GENERATED
 
         for dom in data.clock_doms:
             props = QuerableView(dom.properties)
@@ -498,7 +497,7 @@ class KpmDataflowFrontend:
             else:
                 port = None
 
-            mod.design.add_clock_domain(
+            mod.add_clock_domain(
                 ClockDomain(
                     name=name,
                     clock=port,
@@ -512,7 +511,7 @@ class KpmDataflowFrontend:
         mod: Module,
         data: _KpmDataflowInstanceData,
     ):
-        assert mod.design is not None
+        assert mod.implementation is Implementation.GENERATED
 
         for dom in data.reset_doms:
             props = QuerableView(dom.properties)
@@ -531,13 +530,13 @@ class KpmDataflowFrontend:
 
             synchronous_to = None
             if clock_name and clock_name != "none":
-                synchronous_to = mod.design.clock_domains.find_by_name(clock_name)
+                synchronous_to = mod.clock_domains.find_by_name(clock_name)
                 if not synchronous_to:
                     raise KpmFrontendParseException(
                         f"Reset domain '{name}' synchronous to non-existent clock '{clock_name}'"
                     )
 
-            mod.design.add_reset_domain(
+            mod.add_reset_domain(
                 ResetDomain(
                     name=name,
                     reset=port,
@@ -553,11 +552,11 @@ class KpmDataflowFrontend:
         mod: Module,
         data: _KpmDataflowInstanceData,
     ):
-        assert mod.design is not None
+        assert mod.implementation is Implementation.GENERATED
 
         for (inst_id, clk_id), dom_name in data.pending_clk_assignments.items():
             inst = inst_id.resolve()
-            dom = mod.design.clock_domains.find_by_name(dom_name)
+            dom = mod.clock_domains.find_by_name(dom_name)
             if dom is None:
                 logger.warning(
                     f"Clock '{clk_id.resolve().name}' of instance '{inst.name}' of "
@@ -568,7 +567,7 @@ class KpmDataflowFrontend:
 
         for (inst_id, rst_id), dom_name in data.pending_rst_assignments.items():
             inst = inst_id.resolve()
-            dom = mod.design.reset_domains.find_by_name(dom_name)
+            dom = mod.reset_domains.find_by_name(dom_name)
             if dom is None:
                 logger.warning(
                     f"Reset '{rst_id.resolve().name}' of instance '{inst.name}' of "
@@ -615,8 +614,8 @@ class KpmDataflowFrontend:
         return inst
 
     def update_ip_domains(self, mod: Module, data: _KpmDataflowInstanceData):
-        assert mod.design
-        for inst in mod.design.components:
+        assert mod.implementation is Implementation.GENERATED
+        for inst in mod.components:
             for clk in inst.module.clocks:
                 self._resolve_domain(mod, clk, inst, data)
             for rst in inst.module.resets:
@@ -783,7 +782,7 @@ class KpmDataflowFrontend:
         )
 
     def _add_external(
-        self, des: Design, kpm_intf: KpmUniqueInterface, node: Node, data: _KpmDataflowInstanceData
+        self, des: Module, kpm_intf: KpmUniqueInterface, node: Node, data: _KpmDataflowInstanceData
     ):
         assert kpm_intf.interface.external_name is not None
 
@@ -808,7 +807,7 @@ class KpmDataflowFrontend:
                 parameters=params,
             )
             ref = ReferencedInterface.external(intf)
-            des.parent.add_interface(intf)
+            des.add_interface(intf)
         else:
             port = Port(
                 name=kpm_intf.interface.external_name,
@@ -816,10 +815,10 @@ class KpmDataflowFrontend:
                 type=twtype,
             )
             ref = ReferencedPort.external(port)
-            des.parent.add_port(port)
+            des.add_port(port)
 
         if node.position:
-            data.positions_of(des.parent).externals[kpm_intf.interface.external_name] = (
+            data.positions_of(des).externals[kpm_intf.interface.external_name] = (
                 node.position.x,
                 node.position.y,
             )

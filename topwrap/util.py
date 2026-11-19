@@ -10,6 +10,7 @@ import warnings
 from collections import defaultdict
 from enum import Enum
 from importlib.metadata import PackageNotFoundError, distribution, version
+from itertools import chain
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, DefaultDict, Dict, Iterable, Optional, TypeVar, Union
 
@@ -218,7 +219,9 @@ def iter_known_interfaces() -> Iterable["InterfaceDefinition"]:
     yield from interface_definitions()
 
 
-def get_interface_by_id(id: Identifier) -> Optional["InterfaceDefinitionResource"]:
+def get_interface_by_id(
+    id: Identifier, definitions: Iterable["InterfaceDefinition"] = ()
+) -> Optional["InterfaceDefinitionResource"]:
     """Resolve an interface ``type:`` reference to its definition.
 
     ``id`` may be given as just a name or as ``vendor:library:name`` (see
@@ -232,7 +235,7 @@ def get_interface_by_id(id: Identifier) -> Optional["InterfaceDefinitionResource
     from topwrap.repo.user_repo import InterfaceDefinitionResource
 
     matches: dict[str, "InterfaceDefinition"] = {}
-    for definition in iter_known_interfaces():
+    for definition in chain(definitions, iter_known_interfaces()):
         if str(definition.id) == str(id):
             return InterfaceDefinitionResource(definition)
         if id.refers_to(definition.id):

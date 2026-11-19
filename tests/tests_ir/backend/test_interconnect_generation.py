@@ -6,10 +6,9 @@ from typing import Any
 
 import pytest
 
-from examples.ir_examples.SoC_AXI.ir.design import design as axi_soc_design
-from examples.soc.ir.design import design as soc_design
+from examples.ir_examples.SoC_AXI.ir.design import top as axi_soc_design
+from examples.soc.ir.design import top as soc_design
 from topwrap.backend.generator import CLK_PORT_NAME, RST_PORT_NAME, Generator
-from topwrap.backend.sv.design import Design
 from topwrap.backend.sv.generators import verilog_generators_map
 from topwrap.model.connections import (
     PortDirection,
@@ -21,6 +20,7 @@ from topwrap.model.hdl_types import (
 )
 from topwrap.model.interconnect import Interconnect
 from topwrap.model.interface import InterfaceMode
+from topwrap.model.module import Module
 
 
 class TestInterconnectGeneration:
@@ -32,12 +32,12 @@ class TestInterconnectGeneration:
     )
     def test_interconnect_clk_rst_sv_axi(
         self,
-        design: Design,
+        design: Module,
         generators_map: dict[type[Interconnect], type[Generator[Any, Interconnect]]],
     ):
         for interconnect in design.interconnects:
             generator = generators_map[type(interconnect)]()
-            module_instance = generator.add_module_instance_to_design(interconnect)
+            module_instance = generator.add_module_instance(interconnect)
 
             for name in [
                 "clk_i",
@@ -56,12 +56,12 @@ class TestInterconnectGeneration:
     )
     def test_interconnect_clk_rst_sv_wishbone(
         self,
-        design: Design,
+        design: Module,
         generators_map: dict[type[Interconnect], type[Generator[Any, Interconnect]]],
     ):
         for interconnect in design.interconnects:
             generator = generators_map[type(interconnect)]()
-            module_instance = generator.add_module_instance_to_design(interconnect)
+            module_instance = generator.add_module_instance(interconnect)
 
             for name in [
                 CLK_PORT_NAME,
@@ -81,12 +81,12 @@ class TestInterconnectGeneration:
     )
     def test_interconnect_port_IR_generation(
         self,
-        design: Design,
+        design: Module,
         generators_map: dict[type[Interconnect], type[Generator[Any, Interconnect]]],
     ):
         for interconnect in design.interconnects:
             generator = generators_map[type(interconnect)]()
-            module_instance = generator.add_module_instance_to_design(interconnect)
+            module_instance = generator.add_module_instance(interconnect)
 
             for man_or_subor, mode in [
                 (interconnect.managers, InterfaceMode.SUBORDINATE),
@@ -112,12 +112,12 @@ class TestInterconnectGeneration:
     )
     def test_interconnect_connection_IR_generation(
         self,
-        design: Design,
+        design: Module,
         generators_map: dict[type[Interconnect], type[Generator[Any, Interconnect]]],
     ):
         for interconnect in design.interconnects:
             generator = generators_map[type(interconnect)]()
-            module_instance = generator.add_module_instance_to_design(interconnect)
+            module_instance = generator.add_module_instance(interconnect)
 
             for port in [
                 interconnect.clock,

@@ -9,7 +9,8 @@ from typing import Optional
 import pytest
 
 from tests.tests_ir.frontend.test_ir_examples import TestIrExamples
-from topwrap.backend.yaml.backend import IpCoreDescriptionBackend
+from topwrap.backend.ipxact.backend import IPXACTBackend
+from topwrap.backend.yaml.backend import ModuleDescriptionBackend
 from topwrap.backend.yaml.common.types import ComplexParameter
 from topwrap.frontend.frontend import FrontendParseException
 from topwrap.frontend.ipxact.frontend import IpXactFrontend
@@ -22,7 +23,24 @@ from topwrap.model.interface import (
     InterfaceSignalConfiguration,
 )
 from topwrap.model.misc import ElaboratableValue, Identifier
-from topwrap.model.module import Module
+from topwrap.model.module import Implementation, Module, ModuleInstance
+
+
+@pytest.mark.parametrize("implementation", list(Implementation))
+def test_hierarchy_preserves_hdl_implementation(implementation):
+    leaf = Module(id=Identifier(name="leaf"))
+    top = Module(
+        id=Identifier(name="top"),
+        implementation=implementation,
+        components=[ModuleInstance(name="u", module=leaf)],
+    )
+    backend = IPXACTBackend()
+    sources = [item.content for item in backend.serialize(backend.represent(top))]
+    modules = {m.id.name: m for m in IpXactFrontend().parse_str(sources).modules}
+
+    assert modules["top"].implementation is implementation
+    assert modules["top"].components[0].module is modules["leaf"]
+    assert modules["leaf"].implementation is Implementation.EXTERNAL
 
 
 @pytest.fixture
@@ -88,7 +106,7 @@ class TestIpxactIrExamples:
         assert top is not None
         ext_manager_iface = top.interfaces.find_by_name("ext_manager")
         assert ext_manager_iface is not None
-        des = top.design
+        des = top
         assert des is not None
         connection = des.connections.find_by(
             lambda iface: iface.source.io == ext_manager_iface
@@ -130,8 +148,8 @@ class TestIpxactIrExamples:
                 top = module
                 break
         assert top is not None
-        assert top.design is not None
-        gen1 = top.design.components.find_by_name("gen1")
+        assert top.implementation is Implementation.GENERATED
+        gen1 = top.components.find_by_name("gen1")
         assert gen1 is not None
         WIDTH = gen1.module.parameters.find_by_name("WIDTH")
         assert WIDTH is not None
@@ -174,7 +192,7 @@ class TestIpxactIrExamples:
         assert isinstance(op, LogicBitSelect)
         assert op.slice == Dimensions(upper=ElaboratableValue(7), lower=ElaboratableValue(4))
 
-        backend = IpCoreDescriptionBackend()
+        backend = ModuleDescriptionBackend()
         out = backend.represent(module)
         [serialized] = backend.serialize(out)
         assert serialized.content

@@ -1,220 +1,391 @@
-ips:
-  axi_bridge_disp:
-    file: &axil cores/axi_axil_adapter.yaml
-    parameters:
-      ADDR_WIDTH: 32
-      AXIL_DATA_WIDTH: 32
-      AXIL_STRB_WIDTH: AXIL_DATA_WIDTH/8
-      AXI_DATA_WIDTH: 32
-      AXI_ID_WIDTH: 12
-      AXI_STRB_WIDTH: AXI_DATA_WIDTH/8
-  axi_bridge_dma:
-    file: *axil
-    parameters:
-      ADDR_WIDTH: 32
-      AXIL_DATA_WIDTH: 32
-      AXIL_STRB_WIDTH: AXIL_DATA_WIDTH/8
-      AXI_DATA_WIDTH: 32
-      AXI_ID_WIDTH: 12
-      AXI_STRB_WIDTH: AXI_DATA_WIDTH/8
-  axi_bridge_mmcm:
-    file: *axil
-    parameters:
-      ADDR_WIDTH: 32
-      AXIL_DATA_WIDTH: 32
-      AXIL_STRB_WIDTH: AXIL_DATA_WIDTH/8
-      AXI_DATA_WIDTH: 32
-      AXI_ID_WIDTH: 12
-      AXI_STRB_WIDTH: AXI_DATA_WIDTH/8
-  axi_interconnect0:
-    file: cores/axi_interconnect.yaml
-    parameters:
-      ADDR_WIDTH: 32
-      ARUSER_WIDTH: 1
-      AWUSER_WIDTH: 1
-      BUSER_WIDTH: 1
-      DATA_WIDTH: 32
-      ID_WIDTH: 12
-      M_ADDR_WIDTH:
-        value: 295147905248072302608
-        width: 96
-      M_BASE_ADDR:
-        value: 20970027271917541136636313600
-        width: 118
-      M_COUNT: 3
-      RUSER_WIDTH: 1
-      STRB_WIDTH: DATA_WIDTH/8
-      S_COUNT: 1
-      WUSER_WIDTH: 1
-  axi_protocol_converter0:
-    file: cores/axi_protocol_converter.yaml
-  axis_clock_converter:
-    file: cores/axis_async_fifo.yaml
-    parameters:
-      DATA_WIDTH: 64
-      DEST_WIDTH: 8
-      ID_ENABLE: 0
-      ID_WIDTH: 8
-      KEEP_WIDTH: (DATA_WIDTH+7)/8
-      USER_ENABLE: 0
-      USER_WIDTH: 1
-  axis_dwidth_converter:
-    file: cores/axis_dwidth_converter.yaml
-    parameters:
-      IN_DATA_WIDTH: 64
-      OUT_DATA_WIDTH: 32
-  clock_crossing:
-    file: file:cores/clock_crossing.yaml
-  disp:
-    file: file:cores/axi_dispctrl.yaml
-  dma:
-    file: file:cores/dma_axi_in_axis_out.yaml
-  hdmi:
-    file: file:cores/hdmi_tx.yaml
-  mmcm:
-    file: file:cores/litex_mmcm.yaml
-  ps7:
-    file: file:cores/ps7.yaml
-  reset0:
-    file: file:cores/proc_sys_reset.yaml
-  reset1:
-    file: file:cores/proc_sys_reset.yaml
-
-connections:
-  ports:
+id:
+  name: top
+  vendor: vendor
+  library: libdefault
+  version: '0.1'
+signals:
+  out:
+  - name: HDMI_CLK_N
+  - name: HDMI_CLK_P
+  - name: HDMI_D0_P
+  - name: HDMI_D1_N
+  - name: HDMI_D0_N
+  - name: HDMI_D2_N
+  - name: HDMI_D1_P
+  - name: HDMI_D2_P
+  inout:
+  - name: ddr_drstb
+  - name: ddr_ras_n
+  - name: ddr_vr
+  - name: ddr_web
+  - name: ps_porb
+  - name: ddr_cas_n
+  - name: ps_srstb
+  - name: ps_mio
+    bound:
+    - '53'
+    - '0'
+  - name: ddr_odt
+  - name: ddr_vr_n
+  - name: ddr_cke
+  - name: ddr_clk_n
+  - name: ddr_dm
+    bound:
+    - '3'
+    - '0'
+  - name: ddr_cs_n
+  - name: ddr_dqs
+    bound:
+    - '3'
+    - '0'
+  - name: ddr_clk
+  - name: ddr_addr
+    bound:
+    - '14'
+    - '0'
+  - name: ps_clk
+  - name: ddr_dq
+    bound:
+    - '31'
+    - '0'
+  - name: ddr_dqs_n
+    bound:
+    - '3'
+    - '0'
+  - name: ddr_bankaddr
+    bound:
+    - '2'
+    - '0'
+structure:
+  ips:
     axi_bridge_disp:
-      clk: [ps7, FCLK0]
-      rst: [reset0, bus_struct_reset]
+      file: cores/axi_axil_adapter.yaml
+      parameters:
+        ADDR_WIDTH: 32
+        AXIL_DATA_WIDTH: 32
+        AXIL_STRB_WIDTH: AXIL_DATA_WIDTH/8
+        AXI_DATA_WIDTH: 32
+        AXI_ID_WIDTH: 12
+        AXI_STRB_WIDTH: AXI_DATA_WIDTH/8
     axi_bridge_dma:
-      clk: [ps7, FCLK0]
-      rst: [reset0, bus_struct_reset]
+      file: cores/axi_axil_adapter.yaml
+      parameters:
+        ADDR_WIDTH: 32
+        AXIL_DATA_WIDTH: 32
+        AXIL_STRB_WIDTH: AXIL_DATA_WIDTH/8
+        AXI_DATA_WIDTH: 32
+        AXI_ID_WIDTH: 12
+        AXI_STRB_WIDTH: AXI_DATA_WIDTH/8
     axi_bridge_mmcm:
-      clk: [ps7, FCLK0]
-      rst: [reset0, bus_struct_reset]
+      file: cores/axi_axil_adapter.yaml
+      parameters:
+        ADDR_WIDTH: 32
+        AXIL_DATA_WIDTH: 32
+        AXIL_STRB_WIDTH: AXIL_DATA_WIDTH/8
+        AXI_DATA_WIDTH: 32
+        AXI_ID_WIDTH: 12
+        AXI_STRB_WIDTH: AXI_DATA_WIDTH/8
     axi_interconnect0:
-      clk: [ps7, FCLK0]
-      rst: [reset0, bus_struct_reset]
+      file: cores/axi_interconnect.yaml
+      parameters:
+        ADDR_WIDTH: 32
+        ARUSER_WIDTH: 1
+        AWUSER_WIDTH: 1
+        BUSER_WIDTH: 1
+        DATA_WIDTH: 32
+        ID_WIDTH: 12
+        M_ADDR_WIDTH:
+          value: 295147905248072302608
+          width: 96
+        M_BASE_ADDR:
+          value: 20970027271917541136636313600
+          width: 118
+        M_COUNT: 3
+        RUSER_WIDTH: 1
+        STRB_WIDTH: DATA_WIDTH/8
+        S_COUNT: 1
+        WUSER_WIDTH: 1
     axi_protocol_converter0:
-      aclk: [ps7, FCLK0]
-      aresetn: [reset0, interconnect_aresetn]
+      file: cores/axi_protocol_converter.yaml
     axis_clock_converter:
-      async_rst: [reset0, bus_struct_reset]
-      m_clk: [mmcm, clkgen_out0]
-      s_clk: [ps7, FCLK0]
+      file: cores/axis_async_fifo.yaml
+      parameters:
+        DATA_WIDTH: 64
+        DEST_WIDTH: 8
+        ID_ENABLE: 0
+        ID_WIDTH: 8
+        KEEP_WIDTH: (DATA_WIDTH+7)/8
+        USER_ENABLE: 0
+        USER_WIDTH: 1
     axis_dwidth_converter:
-      aclk: [mmcm, clkgen_out0]
-      aresetn: [reset1, interconnect_aresetn]
+      file: cores/axis_dwidth_converter.yaml
+      parameters:
+        IN_DATA_WIDTH: 64
+        OUT_DATA_WIDTH: 32
     clock_crossing:
-      A: [disp, FSYNC_O]
-      clkA: [mmcm, clkgen_out0]
-      clkB: [ps7, FCLK0]
+      file: file:cores/clock_crossing.yaml
     disp:
-      LOCKED_I: [mmcm, clkgen_locked]
-      S_AXIS_ACLK: [mmcm, clkgen_out0]
-      s00_axi_aclk: [ps7, FCLK0]
-      s00_axi_aresetn: [reset0, peripheral_aresetn]
+      file: file:cores/axi_dispctrl.yaml
     dma:
-      clock: [ps7, FCLK0]
-      io_sync_readerSync: [clock_crossing, B]
-      io_sync_writerSync: [clock_crossing, B]
-      reset: [reset0, peripheral_reset]
+      file: file:cores/dma_axi_in_axis_out.yaml
     hdmi:
-      CTL: [disp, CTL_O]
-      DATA_I: [disp, DATA_O]
-      DGUARD: [disp, DGUARD_O]
-      DIEN: [disp, DIEN_O]
-      DIH: [disp, DIH_O]
-      HDMI_CLK_N: HDMI_CLK_N
-      HDMI_CLK_P: HDMI_CLK_P
-      HDMI_D0_N: HDMI_D0_N
-      HDMI_D0_P: HDMI_D0_P
-      HDMI_D1_N: HDMI_D1_N
-      HDMI_D1_P: HDMI_D1_P
-      HDMI_D2_N: HDMI_D2_N
-      HDMI_D2_P: HDMI_D2_P
-      LOCKED_I: [mmcm, clkgen_locked]
-      PXLCLK_5X_I: [mmcm, clkgen_out1]
-      PXLCLK_I: [mmcm, clkgen_out0]
-      VGA_DE: [disp, DE_O]
-      VGA_HS: [disp, HSYNC_O]
-      VGA_VS: [disp, VSYNC_O]
-      VGUARD: [disp, VGUARD_O]
+      file: file:cores/hdmi_tx.yaml
     mmcm:
-      clkgen_ref: [ps7, FCLK1]
-      sys_clk: [ps7, FCLK0]
-      sys_rst: [reset0, peripheral_reset]
+      file: file:cores/litex_mmcm.yaml
     ps7:
-      IRQ_F2P_0: [dma, io_irq_readerDone]
-      IRQ_F2P_1: [dma, io_irq_writerDone]
-      MAXIGP0ACLK: [ps7, FCLK0]
-      SAXIHP0ACLK: [ps7, FCLK0]
+      file: file:cores/ps7.yaml
     reset0:
-      aux_reset_in: 0
-      dcm_locked: 1
-      ext_reset_in: 0
-      mb_debug_sys_rst: 0
-      slowest_sync_clk: [ps7, FCLK0]
+      file: file:cores/proc_sys_reset.yaml
     reset1:
-      aux_reset_in: 0
-      dcm_locked: 1
-      ext_reset_in: 0
-      mb_debug_sys_rst: 0
-      slowest_sync_clk: [mmcm, clkgen_out0]
-  interfaces:
-    axi_bridge_disp:
-      s_axi: [axi_interconnect0, m_axi_2]
-    axi_bridge_dma:
-      s_axi: [axi_interconnect0, m_axi_1]
-    axi_bridge_mmcm:
-      s_axi: [axi_interconnect0, m_axi_0]
-    axi_interconnect0:
-      s_axi_0: [ps7, M_AXI_GP0]
-    axi_protocol_converter0:
-      S_AXI: [dma, m_axi]
-    axis_clock_converter:
-      s_axis: [dma, m_axis]
-    axis_dwidth_converter:
-      s_axis: [axis_clock_converter, m_axis]
-    disp:
-      S00_AXI: [axi_bridge_disp, m_axi]
-      S_AXIS: [axis_dwidth_converter, m_axis]
-    dma:
-      s_axi: [axi_bridge_dma, m_axi]
-    mmcm:
-      axi: [axi_bridge_mmcm, m_axi]
-    ps7:
-      S_AXI_HP0: [axi_protocol_converter0, M_AXI]
-
-external:
-  ports:
-    out:
-      - HDMI_CLK_N
-      - HDMI_CLK_P
-      - HDMI_D0_N
-      - HDMI_D0_P
-      - HDMI_D1_N
-      - HDMI_D1_P
-      - HDMI_D2_N
-      - HDMI_D2_P
-    inout:
-      - [ps7, ddr_addr]
-      - [ps7, ddr_bankaddr]
-      - [ps7, ddr_cas_n]
-      - [ps7, ddr_cke]
-      - [ps7, ddr_clk]
-      - [ps7, ddr_clk_n]
-      - [ps7, ddr_cs_n]
-      - [ps7, ddr_dm]
-      - [ps7, ddr_dq]
-      - [ps7, ddr_dqs]
-      - [ps7, ddr_dqs_n]
-      - [ps7, ddr_drstb]
-      - [ps7, ddr_odt]
-      - [ps7, ddr_ras_n]
-      - [ps7, ddr_vr_n]
-      - [ps7, ddr_vr]
-      - [ps7, ddr_web]
-      - [ps7, ps_mio]
-      - [ps7, ps_clk]
-      - [ps7, ps_porb]
-      - [ps7, ps_srstb]
+      file: file:cores/proc_sys_reset.yaml
+  connections:
+    ports:
+      axi_bridge_disp:
+        clk:
+        - ps7
+        - FCLK0
+        rst:
+        - reset0
+        - bus_struct_reset
+      axi_bridge_dma:
+        clk:
+        - ps7
+        - FCLK0
+        rst:
+        - reset0
+        - bus_struct_reset
+      axi_bridge_mmcm:
+        clk:
+        - ps7
+        - FCLK0
+        rst:
+        - reset0
+        - bus_struct_reset
+      axi_interconnect0:
+        clk:
+        - ps7
+        - FCLK0
+        rst:
+        - reset0
+        - bus_struct_reset
+      axi_protocol_converter0:
+        aclk:
+        - ps7
+        - FCLK0
+        aresetn:
+        - reset0
+        - interconnect_aresetn
+      axis_clock_converter:
+        async_rst:
+        - reset0
+        - bus_struct_reset
+        m_clk:
+        - mmcm
+        - clkgen_out0
+        s_clk:
+        - ps7
+        - FCLK0
+      axis_dwidth_converter:
+        aclk:
+        - mmcm
+        - clkgen_out0
+        aresetn:
+        - reset1
+        - interconnect_aresetn
+      clock_crossing:
+        A:
+        - disp
+        - FSYNC_O
+        clkA:
+        - mmcm
+        - clkgen_out0
+        clkB:
+        - ps7
+        - FCLK0
+      disp:
+        LOCKED_I:
+        - mmcm
+        - clkgen_locked
+        S_AXIS_ACLK:
+        - mmcm
+        - clkgen_out0
+        s00_axi_aclk:
+        - ps7
+        - FCLK0
+        s00_axi_aresetn:
+        - reset0
+        - peripheral_aresetn
+      dma:
+        clock:
+        - ps7
+        - FCLK0
+        io_sync_readerSync:
+        - clock_crossing
+        - B
+        io_sync_writerSync:
+        - clock_crossing
+        - B
+        reset:
+        - reset0
+        - peripheral_reset
+      hdmi:
+        CTL:
+        - disp
+        - CTL_O
+        DATA_I:
+        - disp
+        - DATA_O
+        DGUARD:
+        - disp
+        - DGUARD_O
+        DIEN:
+        - disp
+        - DIEN_O
+        DIH:
+        - disp
+        - DIH_O
+        HDMI_CLK_N: HDMI_CLK_N
+        HDMI_CLK_P: HDMI_CLK_P
+        HDMI_D0_N: HDMI_D0_N
+        HDMI_D0_P: HDMI_D0_P
+        HDMI_D1_N: HDMI_D1_N
+        HDMI_D1_P: HDMI_D1_P
+        HDMI_D2_N: HDMI_D2_N
+        HDMI_D2_P: HDMI_D2_P
+        LOCKED_I:
+        - mmcm
+        - clkgen_locked
+        PXLCLK_5X_I:
+        - mmcm
+        - clkgen_out1
+        PXLCLK_I:
+        - mmcm
+        - clkgen_out0
+        VGA_DE:
+        - disp
+        - DE_O
+        VGA_HS:
+        - disp
+        - HSYNC_O
+        VGA_VS:
+        - disp
+        - VSYNC_O
+        VGUARD:
+        - disp
+        - VGUARD_O
+      mmcm:
+        clkgen_ref:
+        - ps7
+        - FCLK1
+        sys_clk:
+        - ps7
+        - FCLK0
+        sys_rst:
+        - reset0
+        - peripheral_reset
+      ps7:
+        IRQ_F2P_0:
+        - dma
+        - io_irq_readerDone
+        IRQ_F2P_1:
+        - dma
+        - io_irq_writerDone
+        MAXIGP0ACLK:
+        - ps7
+        - FCLK0
+        SAXIHP0ACLK:
+        - ps7
+        - FCLK0
+        ddr_addr: ddr_addr
+        ddr_bankaddr: ddr_bankaddr
+        ddr_cas_n: ddr_cas_n
+        ddr_cke: ddr_cke
+        ddr_clk: ddr_clk
+        ddr_clk_n: ddr_clk_n
+        ddr_cs_n: ddr_cs_n
+        ddr_dm: ddr_dm
+        ddr_dq: ddr_dq
+        ddr_dqs: ddr_dqs
+        ddr_dqs_n: ddr_dqs_n
+        ddr_drstb: ddr_drstb
+        ddr_odt: ddr_odt
+        ddr_ras_n: ddr_ras_n
+        ddr_vr_n: ddr_vr_n
+        ddr_vr: ddr_vr
+        ddr_web: ddr_web
+        ps_mio: ps_mio
+        ps_clk: ps_clk
+        ps_porb: ps_porb
+        ps_srstb: ps_srstb
+      reset0:
+        aux_reset_in:
+          value: '0'
+        dcm_locked:
+          value: '1'
+        ext_reset_in:
+          value: '0'
+        mb_debug_sys_rst:
+          value: '0'
+        slowest_sync_clk:
+        - ps7
+        - FCLK0
+      reset1:
+        aux_reset_in:
+          value: '0'
+        dcm_locked:
+          value: '1'
+        ext_reset_in:
+          value: '0'
+        mb_debug_sys_rst:
+          value: '0'
+        slowest_sync_clk:
+        - mmcm
+        - clkgen_out0
+    interfaces:
+      axi_bridge_disp:
+        s_axi:
+        - axi_interconnect0
+        - m_axi_2
+      axi_bridge_dma:
+        s_axi:
+        - axi_interconnect0
+        - m_axi_1
+      axi_bridge_mmcm:
+        s_axi:
+        - axi_interconnect0
+        - m_axi_0
+      axi_interconnect0:
+        s_axi_0:
+        - ps7
+        - M_AXI_GP0
+      axi_protocol_converter0:
+        S_AXI:
+        - dma
+        - m_axi
+      axis_clock_converter:
+        s_axis:
+        - dma
+        - m_axis
+      axis_dwidth_converter:
+        s_axis:
+        - axis_clock_converter
+        - m_axis
+      disp:
+        S00_AXI:
+        - axi_bridge_disp
+        - m_axi
+        S_AXIS:
+        - axis_dwidth_converter
+        - m_axis
+      dma:
+        s_axi:
+        - axi_bridge_dma
+        - m_axi
+      mmcm:
+        axi:
+        - axi_bridge_mmcm
+        - m_axi
+      ps7:
+        S_AXI_HP0:
+        - axi_protocol_converter0
+        - M_AXI

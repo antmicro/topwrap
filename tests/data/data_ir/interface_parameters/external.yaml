@@ -1,22 +1,26 @@
-# Copyright (c) 2026 Antmicro <www.antmicro.com>
-# SPDX-License-Identifier: Apache-2.0
-
-name: top
-
+id:
+  name: top
+  vendor: vendor
+  library: libdefault
+  version: '0.1'
+interfaces:
+  bus:
+    type: vendor:libdefault:test_bus:0.1
+    mode: subordinate
+    signals:
+      in:
+        data: null
+    parameters:
+      WIDTH: '32'
 config:
   libraries:
     interface_parameters: .
-
-ips:
-  child:
-    core: child
-
-external:
-  interfaces:
-    in:
-      - bus
-
-connections:
-  interfaces:
+structure:
+  ips:
     child:
-      bus: bus
+      core: child
+  connections:
+    ports: {}
+    interfaces:
+      child:
+        bus: bus

@@ -155,7 +155,7 @@ def write_module_core(
     :param core_path: where to write the ``.core`` file
     :param vlnv: identifier the ``.core`` (and the module it describes) is
         known by
-    :param module_yaml: path of the module's IP description YAML
+    :param module_yaml: path of the module's description YAML
     :param sources: HDL source files to list in an ``rtl`` fileset
     :param include_dirs: directories containing HDL include files
     :param defines: Verilog defines in ``NAME`` or ``NAME=VALUE`` form
@@ -480,13 +480,16 @@ def _iter_fileset_files(core: CoreInterface) -> Iterator[_LibraryFile]:
 def _identify(path: Path) -> str:
     """A ``vendor:library:name:version`` id for a topwrap description file.
 
-    Falls back to the file name when the ``id`` cannot be read.
+    Module and interface descriptions both keep identity under ``id``.
+    Falls back to the file name when the id cannot be read.
     """
     try:
         data = yaml.safe_load(path.read_text()) or {}
-        ident = data.get("id")
+        ident = data.get("id") if isinstance(data, dict) else None
         if isinstance(ident, str):
-            return ident
+            parts = ident.split(":")
+            if len(parts) == 4 and all(parts):
+                return ident
         if isinstance(ident, dict) and ident.get("name"):
             return ":".join(
                 (

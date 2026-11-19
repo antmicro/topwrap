@@ -12,9 +12,8 @@ from topwrap.model.hdl_types import Bit, Logic, LogicSelect
 from topwrap.model.misc import ElaboratableValue, ModelBase, VariableName
 
 if TYPE_CHECKING:
-    from topwrap.model.design import Design, ModuleInstance
     from topwrap.model.interface import Interface  # noqa: F401
-    from topwrap.model.module import Module
+    from topwrap.model.module import Module, ModuleInstance
 
 
 class PortDirection(Enum):
@@ -163,7 +162,7 @@ class _Connection(ABC, Generic[_SRC, _TRG]):
 
     source: _SRC
     target: _TRG
-    parent: Design = field(init=False, compare=False)
+    parent: Module = field(init=False, compare=False)
 
 
 class ConstantConnection(_Connection[ElaboratableValue, ReferencedPort]):

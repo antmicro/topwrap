@@ -2,6 +2,7 @@ id:
   library: libdefault
   name: VexRiscv
   vendor: vendor
+implementation: external
 interfaces:
   dBusWishbone_:
     mode: manager
@@ -19,10 +20,7 @@ interfaces:
         sel: {bound: ['3', '0'], name: dBusWishbone_SEL}
         stb: {name: dBusWishbone_STB}
         we: {name: dBusWishbone_WE}
-    type:
-      name: wishbone
-      vendor: vendor
-      library: libdefault
+    type: vendor:libdefault:wishbone:0.1
   iBusWishbone_:
     mode: manager
     signals:
@@ -39,10 +37,7 @@ interfaces:
         sel: {bound: ['3', '0'], name: iBusWishbone_SEL}
         stb: {name: iBusWishbone_STB}
         we: {name: iBusWishbone_WE}
-    type:
-      name: wishbone
-      vendor: vendor
-      library: libdefault
+    type: vendor:libdefault:wishbone:0.1
 signals:
   in:
   - {name: dBusWishbone_ERR}

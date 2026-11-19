@@ -9,7 +9,7 @@ import pytest
 
 from examples.ir_examples.modules import axis_streamer, intf_top
 from topwrap.frontend.yaml.frontend import YamlFrontend
-from topwrap.frontend.yaml.ip_core import IPCoreDescriptionFrontend
+from topwrap.frontend.yaml.module import ModuleDescriptionFrontend
 from topwrap.model.connections import Port, PortDirection, ReferencedPort
 from topwrap.model.hdl_types import Bit
 from topwrap.model.interface import (
@@ -19,8 +19,25 @@ from topwrap.model.interface import (
     InterfaceSignal,
     InterfaceSignalConfiguration,
 )
-from topwrap.model.misc import Identifier, QuerableView
-from topwrap.model.module import Module
+from topwrap.model.misc import ElaboratableValue, Identifier, QuerableView
+from topwrap.model.module import Implementation, Module, ModuleInstance
+
+
+def test_hierarchy_includes_internals_of_external_modules():
+    leaf = Module(id=Identifier(name="leaf"))
+    available = Module(
+        id=Identifier(name="available"),
+        components=[ModuleInstance(name="a", module=leaf), ModuleInstance(name="b", module=leaf)],
+    )
+    top = Module(
+        id=Identifier(name="top"),
+        implementation=Implementation.GENERATED,
+        components=[ModuleInstance(name="u", module=available)],
+    )
+
+    assert list(top.hierarchy()) == [top, available, leaf]
+    assert available.has_structure and not leaf.has_structure
+    assert available.implementation is Implementation.EXTERNAL
 
 
 class TestQuerableView:
@@ -52,14 +69,18 @@ class TestQuerableView:
 
 
 class TestAddressMaps:
-    def test_address_map(self):
+    @pytest.mark.parametrize("elaboratable_size", [False, True])
+    def test_address_map(self, elaboratable_size: bool):
         frontend = YamlFrontend()
         frontend_output = frontend.parse_files(
             [Path("tests/data/data_parse/address_maps/design_one_map.yaml")]
         )
-        assert frontend_output.modules[0].design is not None
-        frontend_output.modules[0].design.update_interconnects_from_memory_maps()
-        interconnect = frontend_output.modules[0].design._interconnects[0]
+        assert frontend_output.modules[0].implementation is Implementation.GENERATED
+        if elaboratable_size:
+            entry = frontend_output.modules[0].memory_maps["map1"].map[0]
+            entry.parameters["size"] = ElaboratableValue(0xA000)
+        frontend_output.modules[0].update_interconnects_from_memory_maps()
+        interconnect = frontend_output.modules[0]._interconnects[0]
         subordinates = list(interconnect.subordinates.values())
         assert subordinates[0].address.elaborate() == 0x0
         assert subordinates[0].size.elaborate() == 0xA000
@@ -78,9 +99,9 @@ class TestAddressMaps:
             frontend_output = frontend.parse_files(
                 [Path("tests/data/data_parse/address_maps/design_invalid_missing_iface.yaml")]
             )
-        assert frontend_output.modules[0].design is not None
-        frontend_output.modules[0].design.update_interconnects_from_memory_maps()
-        interconnect = frontend_output.modules[0].design._interconnects[0]
+        assert frontend_output.modules[0].implementation is Implementation.GENERATED
+        frontend_output.modules[0].update_interconnects_from_memory_maps()
+        interconnect = frontend_output.modules[0]._interconnects[0]
         subordinates = list(interconnect.subordinates.values())
         assert len(subordinates) == 3
         assert subordinates[0].address.elaborate() == 0x0
@@ -101,10 +122,10 @@ class TestAddressMaps:
             frontend_output = frontend.parse_files(
                 [Path("tests/data/data_parse/address_maps/design_invalid_invalid_map.yaml")]
             )
-        assert frontend_output.modules[0].design is not None
-        frontend_output.modules[0].design.update_interconnects_from_memory_maps()
-        assert len(frontend_output.modules[0].design._interconnects) == 1
-        interconnect = frontend_output.modules[0].design._interconnects[0]
+        assert frontend_output.modules[0].implementation is Implementation.GENERATED
+        frontend_output.modules[0].update_interconnects_from_memory_maps()
+        assert len(frontend_output.modules[0]._interconnects) == 1
+        interconnect = frontend_output.modules[0]._interconnects[0]
         assert len(interconnect.subordinates) == 0
 
         assert (
@@ -115,7 +136,7 @@ class TestAddressMaps:
 
 class TestInterface:
     def test_interface_parameters_during_flattening(self, interface_parameter_data: Path):
-        module = IPCoreDescriptionFrontend().parse_file(interface_parameter_data / "child.yaml")
+        module = ModuleDescriptionFrontend().parse_file(interface_parameter_data / "child.yaml")
         module.interfaces[0].flatten()
 
         assert module.ports.find_by_name_or_error("bus_data").type.size.elaborate() == 32

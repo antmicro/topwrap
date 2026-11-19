@@ -3,6 +3,7 @@ id:
   name: intr_top
   vendor: vendor
   version: '0.1'
+implementation: external
 interfaces:
   ext_manager:
     mode: subordinate

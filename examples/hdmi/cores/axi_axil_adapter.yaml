@@ -5,6 +5,7 @@ id:
   library: libdefault
   vendor: vendor
   name: axi_axil_adapter
+implementation: external
 
 parameters:
     ADDR_WIDTH: 32
@@ -17,10 +18,7 @@ parameters:
 interfaces:
 # 1 subordinate
     s_axi:
-        type:
-            name: axi4
-            vendor: vendor
-            library: libdefault
+        type: vendor:libdefault:axi4:0.1
         mode: subordinate
         signals:
             in:
@@ -63,10 +61,7 @@ interfaces:
 
     # 1 manager
     m_axi:
-        type:
-            name: axi4lite
-            vendor: vendor
-            library: libdefault
+        type: vendor:libdefault:axi4lite:0.1
         mode: manager
         signals:
             in:

@@ -1,11 +1,17 @@
-name: clog2_tester
 parameters:
   depth: ((32*(32+p4))/w)
   p4: 4
   w: 1
 signals:
   in:
-  - [i_waddr, (clog2(depth)-1), 0]
+  - - i_waddr
+    - (clog2(depth)-1)
+    - 0
   - i_clk
   out:
-  - [o_waddr, (clog2(depth)-1), 0]
+  - - o_waddr
+    - (clog2(depth)-1)
+    - 0
+id:
+  name: clog2_tester
+implementation: external

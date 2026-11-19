@@ -3,6 +3,7 @@ id:
   name: src
   vendor: antmicro.com
   version: '1.7'
+implementation: external
 signals:
   out:
     - {name: out_rst_h}

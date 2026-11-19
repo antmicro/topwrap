@@ -123,6 +123,12 @@ def parse_repo(
             load_srcs_from_file(srcs, incdirs, f)
 
     for src in srcs[:]:
+        if (
+            frontend is FrontendRegistry.FrontendType.Automatic
+            and not src.is_dir()
+            and not any(str(src).lower().endswith(e) for e in FrontendRegistry.FILE_ASSOCIATIONS)
+        ):
+            logger.warning(f"Skipping '{src}': no frontend handles this file type")
         if src.is_dir():
             srcs.extend(sorted(src.glob("**/*")))
 

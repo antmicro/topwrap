@@ -22,7 +22,7 @@ from topwrap.model.connections import ConstantConnection, Port, PortDirection
 from topwrap.model.hdl_types import Bit, Dimensions, Enum, LogicArray
 from topwrap.model.interface import InterfaceMode
 from topwrap.model.misc import ElaboratableValue, Identifier, Parameter
-from topwrap.model.module import Module
+from topwrap.model.module import Implementation, Module
 
 from .test_ir_examples import TestIrExamples
 
@@ -95,10 +95,10 @@ class TestSVFrontend:
         parsed = SystemVerilogFrontend().parse_str([source])
         top = next(module for module in parsed.modules if module.id.name == "top")
 
-        assert top.design is not None
+        assert top.implementation is Implementation.EXTERNAL
         [connection] = [
             connection
-            for connection in top.design.connections
+            for connection in top.connections
             if isinstance(connection, ConstantConnection)
         ]
         assert connection.source.value == f"512'd{value}"
@@ -249,12 +249,12 @@ endinterface
         top = modules["top"]
         child = modules["child"]
 
-        assert top.design is not None
-        assert len(top.design.components) == 2
-        assert list(top.design.components)[0].module is child
-        assert list(top.design.components)[1].module is child
+        assert top.implementation is Implementation.EXTERNAL
+        assert len(top.components) == 2
+        assert list(top.components)[0].module is child
+        assert list(top.components)[1].module is child
 
-        assert child.design is None
+        assert child.implementation is not Implementation.GENERATED
 
     def test_parse_valid_module(self):
         parsed = SystemVerilogFrontend().parse_str(
@@ -481,8 +481,8 @@ endmodule
         assert set(modules) == {"broken_module", "good_module"}
         assert len(modules["broken_module"].ports) == 0
         assert [port.name for port in modules["good_module"].ports] == ["clk", "data"]
-        assert modules["broken_module"].design is None
-        assert modules["good_module"].design is None
+        assert modules["broken_module"].implementation is not Implementation.GENERATED
+        assert modules["good_module"].implementation is not Implementation.GENERATED
         assert any(record.levelno >= logging.ERROR for record in caplog.records)
 
     def test_best_effort_keeps_ir_for_unknown_instance(self, caplog: pytest.LogCaptureFixture):
@@ -500,7 +500,7 @@ endmodule
         [module] = parsed.modules
         assert module.id.name == "top"
         assert [port.name for port in module.ports] == ["clk"]
-        assert module.design is None
+        assert module.implementation is not Implementation.GENERATED
         assert "unknown module 'missing_module'" in caplog.text
         assert any(record.levelno >= logging.ERROR for record in caplog.records)
 
@@ -522,7 +522,7 @@ endmodule
         [module] = parsed.modules
         assert module.id.name == "broken_module"
         assert len(module.ports) == 0
-        assert module.design is None
+        assert module.implementation is not Implementation.GENERATED
         assert any(record.levelno >= logging.ERROR for record in caplog.records)
 
     def test_best_effort_keeps_ir_after_missing_include(
@@ -542,7 +542,7 @@ endmodule
         [module] = parsed.modules
         assert module.id.name == "top"
         assert [port.name for port in module.ports] == ["clk", "data"]
-        assert module.design is None
+        assert module.implementation is not Implementation.GENERATED
         assert "No such file or directory" in caplog.text
         assert any(record.levelno >= logging.ERROR for record in caplog.records)
 

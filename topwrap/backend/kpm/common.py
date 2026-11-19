@@ -17,7 +17,7 @@ from topwrap.util import JsonType
 
 
 class LayerType(Enum):
-    IP_CORE = "IP Cores"
+    MODULE = "Modules"
     EXTERNAL = "Externals"
     CONSTANT = "Constants"
     IDENT = "Identifiers"

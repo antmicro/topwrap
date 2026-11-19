@@ -44,7 +44,7 @@ from topwrap.kpm_common import SPECIFICATION_VERSION
 from topwrap.library import library_core_of
 from topwrap.model.connections import PortDirection
 from topwrap.model.interface import InterfaceMode
-from topwrap.model.module import Module
+from topwrap.model.module import Implementation, Module
 from topwrap.resource_field import RepoReferenceHandler
 from topwrap.util import JsonType, get_config
 
@@ -91,7 +91,7 @@ class KpmSpecificationBackend:
         """
 
         # Adding a duplicate module can happen when a module is both added explicitly, and is
-        # brought in via recursive=True, e.g. when the design references an IP core that is
+        # brought in via recursive=True, e.g. when the design references a module that is
         # also loaded from a library.
         key = mod.id.combined()
         if key in self._modules:
@@ -113,7 +113,7 @@ class KpmSpecificationBackend:
             vlnv = library_core_of(mod.refs[0].file)
             source = f"core:{vlnv}" if vlnv is not None else str(mod.refs[0].file)
 
-        config = mod.design.config if mod.design is not None else None
+        config = mod.config if mod.has_structure else None
         if config is not None:
             sch = config.Schema()
             config = cast(JsonType, sch.dump(config))
@@ -123,7 +123,7 @@ class KpmSpecificationBackend:
             KpmNodeAdditionalData(full_module_id=asdict(mod.id), source=source, config=config),
         )
 
-        if not mod.design:
+        if mod.implementation is not Implementation.GENERATED:
             self._spec.add_node_type_context_menu_action(
                 nid.name, "Export IP", "custom_download_ip", "Save", True
             )
@@ -175,8 +175,8 @@ class KpmSpecificationBackend:
                 side=Side.RIGHT.value if port.direction == PortDirection.INOUT else None,
             )
 
-        if recursive and mod.design is not None:
-            for comp in mod.design.components:
+        if recursive and mod.implementation is Implementation.GENERATED:
+            for comp in mod.components:
                 self.add_module(comp.module, recursive=True)
 
     def build(self) -> JsonType:
@@ -184,7 +184,7 @@ class KpmSpecificationBackend:
 
     def _add_node(self, nid: KpmNodeId) -> KpmNodeId:
         try:
-            self._spec.add_node_type(nid.name, nid.category, LayerType.IP_CORE.value)
+            self._spec.add_node_type(nid.name, nid.category, LayerType.MODULE.value)
             return nid
         except SpecificationBuilderException as e:
             if "Redefined" in str(e) and not any(

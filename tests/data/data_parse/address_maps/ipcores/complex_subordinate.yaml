@@ -5,6 +5,7 @@ id:
   vendor: vendor
   library: libdefault
   name: complex_subordinate
+implementation: external
 
 signals:
   in:
@@ -15,8 +16,7 @@ signals:
 interfaces:
   s_wishbone0:
     size: 0x2F
-    type:
-      name: wishbone
+    type: vendor:libdefault:wishbone:0.1
     mode: subordinate
     signals:
       in:
@@ -34,8 +34,7 @@ interfaces:
         dat_r: [mem_bus_dat_r, 31, 0]
   s_wishbone1:
     size: 0x2F
-    type:
-      name: wishbone
+    type: vendor:libdefault:wishbone:0.1
     mode: subordinate
     signals:
       in:

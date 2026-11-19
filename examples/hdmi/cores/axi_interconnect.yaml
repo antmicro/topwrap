@@ -5,6 +5,7 @@ id:
   library: libdefault
   vendor: vendor
   name: axi_interconnect
+implementation: external
 
 # 1 subordinate
 parameters:
@@ -26,10 +27,7 @@ parameters:
 
 interfaces:
     s_axi_0:
-        type:
-            name: axi4
-            vendor: vendor
-            library: libdefault
+        type: vendor:libdefault:axi4:0.1
         mode: subordinate
         signals:
             in:
@@ -83,10 +81,7 @@ interfaces:
 
     # 3 managers
     m_axi_0:
-        type:
-            name: axi4
-            vendor: vendor
-            library: libdefault
+        type: vendor:libdefault:axi4:0.1
         mode: manager
         signals:
             in:
@@ -139,10 +134,7 @@ interfaces:
                 rready: [m_axi_rready, M_COUNT-1, 0, M_COUNT-1, M_COUNT-1]
 
     m_axi_1:
-        type:
-            name: axi4
-            vendor: vendor
-            library: libdefault
+        type: vendor:libdefault:axi4:0.1
         mode: manager
         signals:
             in:
@@ -195,10 +187,7 @@ interfaces:
                 rready: [m_axi_rready, M_COUNT-1, 0, M_COUNT-2, M_COUNT-2]
 
     m_axi_2:
-        type:
-            name: axi4
-            vendor: vendor
-            library: libdefault
+        type: vendor:libdefault:axi4:0.1
         mode: manager
         signals:
             in:

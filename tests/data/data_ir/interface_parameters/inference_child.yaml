@@ -3,6 +3,7 @@
 
 id:
   name: inference_child
+implementation: external
 
 parameters:
   MW: 16

@@ -2,6 +2,7 @@ id:
   library: libdefault
   name: s1_mod_3
   vendor: vendor
+implementation: external
 parameters:
   SUB_VALUE: '18'
 signals:

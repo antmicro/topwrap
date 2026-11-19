@@ -15,9 +15,8 @@ from topwrap.model.connections import (
     PortDirection,
     ReferencedPort,
 )
-from topwrap.model.design import Design, ModuleInstance
 from topwrap.model.misc import ElaboratableValue, Identifier, Parameter
-from topwrap.model.module import Module
+from topwrap.model.module import Implementation, Module, ModuleInstance
 
 _concat_modules: dict[int, Module] = {}
 
@@ -81,14 +80,13 @@ B = Module(
     id=Identifier(name="B"),
     ports=B_ports,
     parameters=[B_param],
-    design=Design(
-        connections=[
-            PortConnection(
-                source=ReferencedPort.external(B_ports[0]),
-                target=ReferencedPort.external(B_ports[1]),
-            )
-        ]
-    ),
+    implementation=Implementation.GENERATED,
+    connections=[
+        PortConnection(
+            source=ReferencedPort.external(B_ports[0]),
+            target=ReferencedPort.external(B_ports[1]),
+        )
+    ],
 )
 
 # Single-bit passthrough module
@@ -100,14 +98,13 @@ D_ports = [
 D = Module(
     id=Identifier(name="D"),
     ports=D_ports,
-    design=Design(
-        connections=[
-            PortConnection(
-                source=ReferencedPort.external(D_ports[0]),
-                target=ReferencedPort.external(D_ports[1]),
-            )
-        ]
-    ),
+    implementation=Implementation.GENERATED,
+    connections=[
+        PortConnection(
+            source=ReferencedPort.external(D_ports[0]),
+            target=ReferencedPort.external(D_ports[1]),
+        )
+    ],
 )
 
 C_ports = [
@@ -123,19 +120,18 @@ C = Module(
     id=Identifier(name="C"),
     ports=C_ports,
     parameters=[C_param_bit, C_param_str],
-    design=Design(
-        components=[inst_D],
-        connections=[
-            PortConnection(
-                source=ReferencedPort.external(C_ports[0]),
-                target=ReferencedPort(instance=inst_D, io=D.ports[0]),
-            ),
-            PortConnection(
-                source=ReferencedPort.external(C_ports[1]),
-                target=ReferencedPort(instance=inst_D, io=D.ports[1]),
-            ),
-        ],
-    ),
+    implementation=Implementation.GENERATED,
+    components=[inst_D],
+    connections=[
+        PortConnection(
+            source=ReferencedPort.external(C_ports[0]),
+            target=ReferencedPort(instance=inst_D, io=D.ports[0]),
+        ),
+        PortConnection(
+            source=ReferencedPort.external(C_ports[1]),
+            target=ReferencedPort(instance=inst_D, io=D.ports[1]),
+        ),
+    ],
 )
 
 A_ports = [
@@ -197,157 +193,152 @@ A = Module(
         Parameter(name="PARAM1", default_value=ElaboratableValue(1)),
         A_param_consts,
     ],
-    design=Design(
-        components=[
-            inst_B,
-            inst_C,
-            inst_C2,
-            inst_genfor_C0,
-            inst_genfor_C1,
-            inst_logic,
-            inst_concat0,
-            inst_concat1,
-            inst_concat2,
-            inst_concat3,
-            inst_concat4,
-            inst_bitsel,
-            inst_rangesel,
-            inst_bitsel_data0,
-        ],
-        connections=[
-            PortConnection(
-                source=ReferencedPort.external(A_ports[0]),
-                target=ReferencedPort(instance=inst_logic, io=TOPWRAP_CONTROL.ports[0]),
-            ),
-            PortConnection(
-                source=ReferencedPort.external(A_ports[1]),
-                target=ReferencedPort(instance=inst_logic, io=TOPWRAP_CONTROL.ports[1]),
-            ),
-            PortConnection(
-                source=ReferencedPort(instance=inst_logic, io=TOPWRAP_CONTROL.ports[2]),
-                target=ReferencedPort(instance=inst_B, io=B.ports[0]),
-            ),
-            PortConnection(
-                source=ReferencedPort(instance=inst_logic, io=TOPWRAP_CONTROL.ports[3]),
-                target=ReferencedPort.external(A_ports[13]),
-            ),
-            PortConnection(
-                source=ReferencedPort.external(A_ports[4]),
-                target=ReferencedPort(instance=inst_logic, io=TOPWRAP_CONTROL.ports[4]),
-            ),
-            PortConnection(
-                source=ReferencedPort.external(A_ports[2]),
-                target=ReferencedPort(instance=inst_C, io=C.ports[0]),
-            ),
-            PortConnection(
-                source=ReferencedPort.external(A_ports[2]),
-                target=ReferencedPort(instance=inst_genfor_C0, io=C.ports[0]),
-            ),
-            PortConnection(
-                source=ReferencedPort.external(A_ports[2]),
-                target=ReferencedPort(instance=inst_genfor_C1, io=C.ports[0]),
-            ),
-            # a_out = {b_out, c_out}
-            PortConnection(
-                source=ReferencedPort(instance=inst_B, io=B.ports[1]),
-                target=ReferencedPort(instance=inst_concat0, io=inst_concat0.module.ports[0]),
-            ),
-            PortConnection(
-                source=ReferencedPort(instance=inst_C, io=C.ports[1]),
-                target=ReferencedPort(instance=inst_concat0, io=inst_concat0.module.ports[1]),
-            ),
-            PortConnection(
-                source=ReferencedPort(instance=inst_concat0, io=inst_concat0.module.ports[2]),
-                target=ReferencedPort.external(A_ports[5]),
-            ),
-            # a_b_out = b_out
-            PortConnection(
-                source=ReferencedPort(instance=inst_B, io=B.ports[1]),
-                target=ReferencedPort.external(A_ports[6]),
-            ),
-            # a_b_ext_out = {1'b0, 1'b1, b_out}
-            ConstantConnection(
-                source=ElaboratableValue("1'b0"),
-                target=ReferencedPort(instance=inst_concat1, io=inst_concat1.module.ports[0]),
-            ),
-            ConstantConnection(
-                source=ElaboratableValue("1'b1"),
-                target=ReferencedPort(instance=inst_concat1, io=inst_concat1.module.ports[1]),
-            ),
-            PortConnection(
-                source=ReferencedPort(instance=inst_B, io=B.ports[1]),
-                target=ReferencedPort(instance=inst_concat1, io=inst_concat1.module.ports[2]),
-            ),
-            PortConnection(
-                source=ReferencedPort(instance=inst_concat1, io=inst_concat1.module.ports[3]),
-                target=ReferencedPort.external(A_ports[7]),
-            ),
-            # a_b_ext_bitsel_out = {{1'b0, b_out}, b_out}
-            ConstantConnection(
-                source=ElaboratableValue("1'b0"),
-                target=ReferencedPort(instance=inst_concat2, io=inst_concat2.module.ports[0]),
-            ),
-            PortConnection(
-                source=ReferencedPort(instance=inst_B, io=B.ports[1]),
-                target=ReferencedPort(instance=inst_concat2, io=inst_concat2.module.ports[1]),
-            ),
-            PortConnection(
-                source=ReferencedPort(instance=inst_concat2, io=inst_concat2.module.ports[2]),
-                target=ReferencedPort(instance=inst_concat3, io=inst_concat3.module.ports[0]),
-            ),
-            PortConnection(
-                source=ReferencedPort(instance=inst_B, io=B.ports[1]),
-                target=ReferencedPort(instance=inst_concat3, io=inst_concat3.module.ports[1]),
-            ),
-            PortConnection(
-                source=ReferencedPort(instance=inst_concat3, io=inst_concat3.module.ports[2]),
-                target=ReferencedPort.external(A_ports[8]),
-            ),
-            # a_bit_sel_out = a_data_in[3]
-            PortConnection(
-                source=ReferencedPort.external(A_ports[3]),
-                target=ReferencedPort(instance=inst_bitsel, io=inst_bitsel.module.ports[0]),
-            ),
-            PortConnection(
-                source=ReferencedPort(instance=inst_bitsel, io=inst_bitsel.module.ports[1]),
-                target=ReferencedPort.external(A_ports[9]),
-            ),
-            # a_range_sel_out = a_data_in[5:3]
-            PortConnection(
-                source=ReferencedPort.external(A_ports[3]),
-                target=ReferencedPort(instance=inst_rangesel, io=inst_rangesel.module.ports[0]),
-            ),
-            PortConnection(
-                source=ReferencedPort(instance=inst_rangesel, io=inst_rangesel.module.ports[1]),
-                target=ReferencedPort.external(A_ports[10]),
-            ),
-            # selfdriven[0] = a_data_in[0]
-            PortConnection(
-                source=ReferencedPort.external(A_ports[3]),
-                target=ReferencedPort(
-                    instance=inst_bitsel_data0, io=inst_bitsel_data0.module.ports[0]
-                ),
-            ),
-            # selfdriven[15] = ... = selfdriven[0] = a_data_in[0] (resolved through for loop chain)
-            PortConnection(
-                source=ReferencedPort(
-                    instance=inst_bitsel_data0, io=inst_bitsel_data0.module.ports[1]
-                ),
-                target=ReferencedPort.external(A_ports[11]),
-            ),
-            # fordriven_out = {genfor_cinst#1.c_out, genfor_cinst#0.c_out}
-            PortConnection(
-                source=ReferencedPort(instance=inst_genfor_C1, io=C.ports[1]),
-                target=ReferencedPort(instance=inst_concat4, io=inst_concat4.module.ports[0]),
-            ),
-            PortConnection(
-                source=ReferencedPort(instance=inst_genfor_C0, io=C.ports[1]),
-                target=ReferencedPort(instance=inst_concat4, io=inst_concat4.module.ports[1]),
-            ),
-            PortConnection(
-                source=ReferencedPort(instance=inst_concat4, io=inst_concat4.module.ports[2]),
-                target=ReferencedPort.external(A_ports[12]),
-            ),
-        ],
-    ),
+    implementation=Implementation.GENERATED,
+    components=[
+        inst_B,
+        inst_C,
+        inst_C2,
+        inst_genfor_C0,
+        inst_genfor_C1,
+        inst_logic,
+        inst_concat0,
+        inst_concat1,
+        inst_concat2,
+        inst_concat3,
+        inst_concat4,
+        inst_bitsel,
+        inst_rangesel,
+        inst_bitsel_data0,
+    ],
+    connections=[
+        PortConnection(
+            source=ReferencedPort.external(A_ports[0]),
+            target=ReferencedPort(instance=inst_logic, io=TOPWRAP_CONTROL.ports[0]),
+        ),
+        PortConnection(
+            source=ReferencedPort.external(A_ports[1]),
+            target=ReferencedPort(instance=inst_logic, io=TOPWRAP_CONTROL.ports[1]),
+        ),
+        PortConnection(
+            source=ReferencedPort(instance=inst_logic, io=TOPWRAP_CONTROL.ports[2]),
+            target=ReferencedPort(instance=inst_B, io=B.ports[0]),
+        ),
+        PortConnection(
+            source=ReferencedPort(instance=inst_logic, io=TOPWRAP_CONTROL.ports[3]),
+            target=ReferencedPort.external(A_ports[13]),
+        ),
+        PortConnection(
+            source=ReferencedPort.external(A_ports[4]),
+            target=ReferencedPort(instance=inst_logic, io=TOPWRAP_CONTROL.ports[4]),
+        ),
+        PortConnection(
+            source=ReferencedPort.external(A_ports[2]),
+            target=ReferencedPort(instance=inst_C, io=C.ports[0]),
+        ),
+        PortConnection(
+            source=ReferencedPort.external(A_ports[2]),
+            target=ReferencedPort(instance=inst_genfor_C0, io=C.ports[0]),
+        ),
+        PortConnection(
+            source=ReferencedPort.external(A_ports[2]),
+            target=ReferencedPort(instance=inst_genfor_C1, io=C.ports[0]),
+        ),
+        # a_out = {b_out, c_out}
+        PortConnection(
+            source=ReferencedPort(instance=inst_B, io=B.ports[1]),
+            target=ReferencedPort(instance=inst_concat0, io=inst_concat0.module.ports[0]),
+        ),
+        PortConnection(
+            source=ReferencedPort(instance=inst_C, io=C.ports[1]),
+            target=ReferencedPort(instance=inst_concat0, io=inst_concat0.module.ports[1]),
+        ),
+        PortConnection(
+            source=ReferencedPort(instance=inst_concat0, io=inst_concat0.module.ports[2]),
+            target=ReferencedPort.external(A_ports[5]),
+        ),
+        # a_b_out = b_out
+        PortConnection(
+            source=ReferencedPort(instance=inst_B, io=B.ports[1]),
+            target=ReferencedPort.external(A_ports[6]),
+        ),
+        # a_b_ext_out = {1'b0, 1'b1, b_out}
+        ConstantConnection(
+            source=ElaboratableValue("1'b0"),
+            target=ReferencedPort(instance=inst_concat1, io=inst_concat1.module.ports[0]),
+        ),
+        ConstantConnection(
+            source=ElaboratableValue("1'b1"),
+            target=ReferencedPort(instance=inst_concat1, io=inst_concat1.module.ports[1]),
+        ),
+        PortConnection(
+            source=ReferencedPort(instance=inst_B, io=B.ports[1]),
+            target=ReferencedPort(instance=inst_concat1, io=inst_concat1.module.ports[2]),
+        ),
+        PortConnection(
+            source=ReferencedPort(instance=inst_concat1, io=inst_concat1.module.ports[3]),
+            target=ReferencedPort.external(A_ports[7]),
+        ),
+        # a_b_ext_bitsel_out = {{1'b0, b_out}, b_out}
+        ConstantConnection(
+            source=ElaboratableValue("1'b0"),
+            target=ReferencedPort(instance=inst_concat2, io=inst_concat2.module.ports[0]),
+        ),
+        PortConnection(
+            source=ReferencedPort(instance=inst_B, io=B.ports[1]),
+            target=ReferencedPort(instance=inst_concat2, io=inst_concat2.module.ports[1]),
+        ),
+        PortConnection(
+            source=ReferencedPort(instance=inst_concat2, io=inst_concat2.module.ports[2]),
+            target=ReferencedPort(instance=inst_concat3, io=inst_concat3.module.ports[0]),
+        ),
+        PortConnection(
+            source=ReferencedPort(instance=inst_B, io=B.ports[1]),
+            target=ReferencedPort(instance=inst_concat3, io=inst_concat3.module.ports[1]),
+        ),
+        PortConnection(
+            source=ReferencedPort(instance=inst_concat3, io=inst_concat3.module.ports[2]),
+            target=ReferencedPort.external(A_ports[8]),
+        ),
+        # a_bit_sel_out = a_data_in[3]
+        PortConnection(
+            source=ReferencedPort.external(A_ports[3]),
+            target=ReferencedPort(instance=inst_bitsel, io=inst_bitsel.module.ports[0]),
+        ),
+        PortConnection(
+            source=ReferencedPort(instance=inst_bitsel, io=inst_bitsel.module.ports[1]),
+            target=ReferencedPort.external(A_ports[9]),
+        ),
+        # a_range_sel_out = a_data_in[5:3]
+        PortConnection(
+            source=ReferencedPort.external(A_ports[3]),
+            target=ReferencedPort(instance=inst_rangesel, io=inst_rangesel.module.ports[0]),
+        ),
+        PortConnection(
+            source=ReferencedPort(instance=inst_rangesel, io=inst_rangesel.module.ports[1]),
+            target=ReferencedPort.external(A_ports[10]),
+        ),
+        # selfdriven[0] = a_data_in[0]
+        PortConnection(
+            source=ReferencedPort.external(A_ports[3]),
+            target=ReferencedPort(instance=inst_bitsel_data0, io=inst_bitsel_data0.module.ports[0]),
+        ),
+        # selfdriven[15] = ... = selfdriven[0] = a_data_in[0] (resolved through for loop chain)
+        PortConnection(
+            source=ReferencedPort(instance=inst_bitsel_data0, io=inst_bitsel_data0.module.ports[1]),
+            target=ReferencedPort.external(A_ports[11]),
+        ),
+        # fordriven_out = {genfor_cinst#1.c_out, genfor_cinst#0.c_out}
+        PortConnection(
+            source=ReferencedPort(instance=inst_genfor_C1, io=C.ports[1]),
+            target=ReferencedPort(instance=inst_concat4, io=inst_concat4.module.ports[0]),
+        ),
+        PortConnection(
+            source=ReferencedPort(instance=inst_genfor_C0, io=C.ports[1]),
+            target=ReferencedPort(instance=inst_concat4, io=inst_concat4.module.ports[1]),
+        ),
+        PortConnection(
+            source=ReferencedPort(instance=inst_concat4, io=inst_concat4.module.ports[2]),
+            target=ReferencedPort.external(A_ports[12]),
+        ),
+    ],
 )

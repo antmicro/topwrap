@@ -13,14 +13,12 @@ id:
   library: libdefault
   vendor: vendor
   name: axi_protocol_converter
+implementation: external
 
 interfaces:
     # 1 subordinate
     S_AXI:
-        type:
-            name: axi4
-            vendor: vendor
-            library: libdefault
+        type: vendor:libdefault:axi4:0.1
         mode: subordinate
         signals:
             in:
@@ -68,10 +66,7 @@ interfaces:
 
     # 1 manager
     M_AXI:
-        type:
-            name: axi3
-            vendor: vendor
-            library: libdefault
+        type: vendor:libdefault:axi3:0.1
         mode: manager
         signals:
             in:

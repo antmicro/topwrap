@@ -2,6 +2,7 @@ id:
   name: adder
   vendor: vendor
   library: libdefault
+implementation: external
 
 parameters:
   WIDTH: 4

@@ -56,7 +56,7 @@ module {{ mod.id.name|sv_var }}{% if package_name %} import {{ package_name }}::
 {% if loop.last +%}
 {% endif %}
 {% endfor %}
-{% for comp in mod.design.components %}
+{% for comp in mod.components %}
   {{ comp.module.id.name|sv_var }}{% if comp.parameters|length > 0 %} #(
 {% for par, val in inst_params[comp._id].items() %}
     .{{ par.resolve().name|sv_var }}({{ val.value }})
