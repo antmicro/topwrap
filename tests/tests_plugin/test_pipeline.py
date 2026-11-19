@@ -1,17 +1,19 @@
 # Copyright (c) 2026 Antmicro <www.antmicro.com>
 # SPDX-License-Identifier: Apache-2.0
 
+import logging
 from pathlib import Path
 from typing import Optional, cast
 
 import pytest
 from pyfakefs.fake_filesystem import FakeFilesystem
 
-from topwrap.model.misc import Identifier
-from topwrap.model.module import Implementation, Module
+from topwrap.model.misc import FileReference, Identifier
+from topwrap.model.module import ClockDomain, Implementation, Module, ModuleInstance
 from topwrap.plugin.base import (
     BasePlugin,
     BuildContext,
+    BuildException,
     IPGeneratorConflictException,
     OutputDir,
     Source,
@@ -20,6 +22,7 @@ from topwrap.plugin.base import (
 from topwrap.plugin.manager import PluginManager
 from topwrap.plugin.pipeline import BuildPipeline
 from topwrap.plugin.steps import (
+    DomainDrivenValidationStage,
     FuseSocOutputStage,
     InputStage,
     OutputStage,
@@ -60,25 +63,25 @@ class MockInputStage(InputStage):
 class MockTransformation(Transformation):
     name: str = "Mock transformation"
 
-    def __init__(self, priority: int, generated_only: bool, steps: list[str]):
+    def __init__(self, priority: int, structure_only: bool, steps: list[str]):
         self.priority = priority
-        self.generated_only = generated_only
+        self.structure_only = structure_only
         self.steps = steps
 
     def apply_transformation(self, mod: Module, ctx: BuildContext):
-        self.steps += [f"transform {mod.id.name} {self.priority} {self.generated_only}"]
+        self.steps += [f"transform {mod.id.name} {self.priority} {self.structure_only}"]
 
 
 class MockValidation(Validation):
     name: str = "Mock validation"
 
-    def __init__(self, priority: int, generated_only: bool, steps: list[str]):
+    def __init__(self, priority: int, structure_only: bool, steps: list[str]):
         self.priority = priority
-        self.generated_only = generated_only
+        self.structure_only = structure_only
         self.steps = steps
 
     def validate(self, mod: Module, ctx: BuildContext):
-        self.steps += [f"validate {mod.id.name} {self.priority} {self.generated_only}"]
+        self.steps += [f"validate {mod.id.name} {self.priority} {self.structure_only}"]
 
 
 class MockOutputStage(OutputStage):
@@ -221,6 +224,84 @@ def test_fusesoc_output_plugin_dependencies(tmp_path: Path):
     FuseSocOutputStage().write_output_to(tmp_path, ctx)
 
     assert "vendor:lib:dep:1.0" in (tmp_path / "top.core").read_text()
+
+
+def test_fusesoc_external_top_retains_its_core_dependency(tmp_path, monkeypatch):
+    top = Module(id=Identifier("top"), refs=[FileReference(tmp_path / "top.yaml")])
+    monkeypatch.setattr("topwrap.plugin.steps.fusesoc_core_of", lambda _: "vendor:lib:rtl:1.0")
+    ctx = BuildContext([], [], None, [], top, [top])
+    FuseSocOutputStage().write_output_to(tmp_path, ctx)
+    assert "vendor:lib:rtl:1.0" in (tmp_path / "top.core").read_text()
+
+
+def test_transformations_and_validations_visit_shared_nested_modules_once():
+    steps = []
+    child = Module(id=Identifier("child"), implementation=Implementation.GENERATED)
+    wrapper = Module(
+        id=Identifier("wrapper"),
+        components=[
+            ModuleInstance(name="nested", module=child),
+            ModuleInstance(name="leaf", module=Module(id=Identifier("leaf"))),
+        ],
+    )
+    top = Module(
+        id=Identifier("top"),
+        implementation=Implementation.GENERATED,
+        components=[
+            ModuleInstance(name="direct", module=child),
+            ModuleInstance(name="wrapped", module=wrapper),
+        ],
+    )
+    pipeline = BuildPipeline(
+        [],
+        [MockTransformation(0, True, steps)],
+        [MockValidation(0, True, steps)],
+        [],
+        plugin_manager=MockPluginManager([]),
+    )
+    pipeline.prepare([], None)
+    pipeline.ctx.loaded_modules = [top, wrapper]
+    pipeline.process()
+    assert steps == [
+        "transform top 0 True",
+        "transform child 0 True",
+        "transform wrapper 0 True",
+        "validate top 0 True",
+        "validate child 0 True",
+        "validate wrapper 0 True",
+    ]
+
+
+@pytest.mark.parametrize("implementation", [Implementation.EXTERNAL, Implementation.GENERATED])
+@pytest.mark.parametrize("nested", [False, True])
+def test_undriven_domain_validation_checks_existing_and_generated_structure(
+    implementation: Implementation, nested: bool
+):
+    module = Module(
+        id=Identifier("undriven"),
+        implementation=implementation,
+        clock_domains=[ClockDomain(name="clk")],
+    )
+    top = (
+        Module(
+            id=Identifier("top"),
+            implementation=Implementation.GENERATED,
+            components=[ModuleInstance(name="child", module=module)],
+        )
+        if nested
+        else module
+    )
+    pipeline = BuildPipeline(
+        [],
+        [],
+        [DomainDrivenValidationStage(logging.ERROR)],
+        [],
+        plugin_manager=MockPluginManager([]),
+    )
+    pipeline.prepare([], None)
+    pipeline.ctx.loaded_modules = [top]
+    with pytest.raises(BuildException, match="Validation failed"):
+        pipeline.process()
 
 
 def test_ip_generator_conflict():

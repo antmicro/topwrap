@@ -10,7 +10,10 @@ from topwrap.frontend.sv.frontend import SystemVerilogFrontend
 HERE = Path(__file__).resolve().parent
 SV_SOURCES = [HERE / "verilogs" / "hierarchy.v"]
 
-modules = {m.id.name: m for m in SystemVerilogFrontend().parse_files(SV_SOURCES).modules}
+modules = {
+    m.id.name: m
+    for m in SystemVerilogFrontend(parse_structure=True).parse_files(SV_SOURCES).modules
+}
 kpm = KpmBackend(depth=-1)
 out = kpm.represent(modules["A"])
 

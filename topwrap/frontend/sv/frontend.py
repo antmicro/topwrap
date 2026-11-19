@@ -31,9 +31,14 @@ class SystemVerilogFrontend(Frontend):
         interfaces: Iterable[InterfaceDefinition] = (),
         approach: FrontendApproach = FrontendApproach.STRICT,
         skip_selects: bool = False,
+        *,
+        parse_structure: bool = False,
+        top_only: bool = False,
     ) -> None:
         super().__init__(modules, interfaces, approach)
         self._skip_selects = skip_selects
+        self.parse_structure = parse_structure
+        self.top_only = top_only
 
     @property
     def metadata(self):
@@ -41,7 +46,11 @@ class SystemVerilogFrontend(Frontend):
 
     def _parser_instance(self) -> SystemVerilogSlangParser:
         return SystemVerilogSlangParser(
-            modules=self.modules, interfaces=self.interfaces, skip_selects=self._skip_selects
+            modules=self.modules,
+            interfaces=self.interfaces,
+            skip_selects=self._skip_selects,
+            parse_structure=self.parse_structure,
+            top_only=self.top_only,
         )
 
     def _parse_tree(self, inst: SystemVerilogSlangParser, tree: SyntaxTree) -> FrontendParseOutput:

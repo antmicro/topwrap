@@ -8,7 +8,12 @@ from enum import Enum
 from pathlib import Path
 from typing import ClassVar, Iterable, Type
 
-from topwrap.frontend.frontend import Frontend, FrontendMetadata, FrontendParseOutput
+from topwrap.frontend.frontend import (
+    Frontend,
+    FrontendApproach,
+    FrontendMetadata,
+    FrontendParseOutput,
+)
 from topwrap.frontend.ipxact.frontend import IpXactFrontend
 from topwrap.frontend.kpm.frontend import KpmFrontend
 from topwrap.frontend.sv.frontend import SystemVerilogFrontend
@@ -30,6 +35,17 @@ class AutomaticFrontend(Frontend):
     """
 
     _unknown_sources: list[Path]
+
+    def __init__(
+        self,
+        modules: Iterable[Module] = (),
+        interfaces: Iterable[InterfaceDefinition] = (),
+        approach: FrontendApproach = FrontendApproach.STRICT,
+        *,
+        parse_structure: bool = False,
+    ) -> None:
+        super().__init__(modules, interfaces, approach)
+        self.parse_structure = parse_structure
 
     @property
     def metadata(self):
@@ -53,9 +69,12 @@ class AutomaticFrontend(Frontend):
         interfaces = list[InterfaceDefinition]()
 
         for frontend, sources in split.items():
-            frontend_output = frontend(
+            parser = frontend(
                 modules=self.modules, interfaces=self.interfaces, approach=self.approach
-            ).parse_files(sources, include_dirs=include_dirs)
+            )
+            if isinstance(parser, SystemVerilogFrontend):
+                parser.parse_structure = self.parse_structure
+            frontend_output = parser.parse_files(sources, include_dirs=include_dirs)
             modules.extend(frontend_output.modules)
             interfaces.extend(frontend_output.interfaces)
 

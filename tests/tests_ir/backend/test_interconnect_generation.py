@@ -2,14 +2,20 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import copy
+from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 
 from examples.ir_examples.SoC_AXI.ir.design import top as axi_soc_design
 from examples.soc.ir.design import top as soc_design
 from topwrap.backend.generator import CLK_PORT_NAME, RST_PORT_NAME, Generator
+from topwrap.backend.ipxact.backend import IPXACTBackend
+from topwrap.backend.sv.backend import SystemVerilogBackend
 from topwrap.backend.sv.generators import verilog_generators_map
+from topwrap.backend.yaml.backend import ModuleDescriptionBackend
+from topwrap.frontend.yaml.module import ModuleDescriptionFrontend
 from topwrap.model.connections import (
     PortDirection,
     ReferencedInterface,
@@ -24,6 +30,42 @@ from topwrap.model.module import Module
 
 
 class TestInterconnectGeneration:
+    @pytest.mark.parametrize("backend_type", [SystemVerilogBackend, IPXACTBackend])
+    def test_nested_interconnects_have_distinct_module_names(self, backend_type):
+        child = ModuleDescriptionFrontend().parse_file(
+            Path("examples/ir_examples/interconnect/design.yaml")
+        )
+        child.update_interconnects_from_memory_maps()
+        document = yaml.safe_load(ModuleDescriptionBackend().represent(child).description.to_yaml())
+        children = {name: copy.deepcopy(document) for name in ("first", "second")}
+        for name, definition in children.items():
+            definition["id"]["name"] = name
+        top = ModuleDescriptionFrontend().parse_str(
+            yaml.safe_dump(
+                {
+                    "id": {"name": "outer"},
+                    "structure": {
+                        "ips": {name: {"module": value} for name, value in children.items()}
+                    },
+                }
+            )
+        )
+        output = backend_type().represent(top)
+        if backend_type is IPXACTBackend:
+            names = [component.name for component in output.components]
+            interconnect_names = [
+                instance.componentRef.name
+                for design, _ in output.design
+                if design.name in ("first.design", "second.design")
+                for instance in design.componentInstances.componentInstance
+                if instance.instanceName == child.interconnects[0].name
+            ]
+        else:
+            names = [module.name for module in output.modules]
+            interconnect_names = [name for name in names if "interconnect_" in name]
+        assert len(names) == len(set(names))
+        assert len(set(interconnect_names)) == 2
+
     @pytest.mark.parametrize(
         ["design", "generators_map"],
         [

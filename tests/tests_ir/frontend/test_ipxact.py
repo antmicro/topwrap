@@ -14,7 +14,7 @@ from topwrap.backend.yaml.backend import ModuleDescriptionBackend
 from topwrap.backend.yaml.common.types import ComplexParameter
 from topwrap.frontend.frontend import FrontendParseException
 from topwrap.frontend.ipxact.frontend import IpXactFrontend
-from topwrap.model.connections import PortDirection
+from topwrap.model.connections import Port, PortDirection
 from topwrap.model.hdl_types import Bit, Bits, Dimensions, LogicBitSelect
 from topwrap.model.interface import (
     InterfaceDefinition,
@@ -22,7 +22,7 @@ from topwrap.model.interface import (
     InterfaceSignal,
     InterfaceSignalConfiguration,
 )
-from topwrap.model.misc import ElaboratableValue, Identifier
+from topwrap.model.misc import ElaboratableValue, Identifier, Parameter
 from topwrap.model.module import Implementation, Module, ModuleInstance
 
 
@@ -41,6 +41,55 @@ def test_hierarchy_preserves_hdl_implementation(implementation):
     assert modules["top"].implementation is implementation
     assert modules["top"].components[0].module is modules["leaf"]
     assert modules["leaf"].implementation is Implementation.EXTERNAL
+
+
+@pytest.mark.parametrize("implementation", list(Implementation))
+def test_parameters_survive_shared_hierarchy(implementation):
+    width = Parameter(name="WIDTH", default_value=ElaboratableValue(8))
+    leaf = Module(
+        id=Identifier(name="leaf"),
+        implementation=implementation,
+        parameters=[width],
+        ports=[
+            Port(
+                name="data",
+                direction=PortDirection.IN,
+                type=Bits(dimensions=[Dimensions(upper=ElaboratableValue("WIDTH-1"))]),
+            )
+        ],
+    )
+    wrapper = Module(
+        id=Identifier(name="wrapper"),
+        implementation=Implementation.GENERATED,
+        components=[
+            ModuleInstance(
+                name="nested", module=leaf, parameters={width._id: ElaboratableValue(32)}
+            )
+        ],
+    )
+    top = Module(
+        id=Identifier(name="top"),
+        implementation=Implementation.GENERATED,
+        parameters=[Parameter(name="COUNT", default_value=ElaboratableValue(2))],
+        components=[
+            ModuleInstance(
+                name="direct", module=leaf, parameters={width._id: ElaboratableValue(16)}
+            ),
+            ModuleInstance(name="wrapped", module=wrapper),
+        ],
+    )
+    backend = IPXACTBackend()
+    sources = [item.content for item in backend.serialize(backend.represent(top))]
+    modules = {m.id.name: m for m in IpXactFrontend().parse_str(sources).modules}
+    restored_width = modules["leaf"].parameters.find_by_name_or_error("WIDTH")
+
+    assert modules["top"].parameters[0].default_value.elaborate() == 2
+    assert restored_width.default_value.elaborate() == 8
+    assert modules["leaf"].ports[0].type.dimensions[0].upper.value == "WIDTH-1"
+    for parent, expected in (("top", 16), ("wrapper", 32)):
+        instance = modules[parent].components[0]
+        assert instance.module is modules["leaf"]
+        assert instance.parameters[restored_width._id].elaborate() == expected
 
 
 @pytest.fixture

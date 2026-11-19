@@ -205,7 +205,10 @@ def package_main(
     known_interfaces = list(load_interfaces_from_repos())
 
     frontend_output = SystemVerilogFrontend(
-        modules=repo_modules, interfaces=known_interfaces, approach=frontend_approach
+        modules=repo_modules,
+        interfaces=known_interfaces,
+        approach=frontend_approach,
+        top_only=True,
     ).parse_files(files, include_dirs=incdirs, defines=defines)
     known_interface_ids = {iface.id for iface in known_interfaces}
     new_interfaces = {

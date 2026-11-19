@@ -10,7 +10,7 @@ import topwrap_ipxact_parser as ipxact
 from typing_extensions import override
 
 from topwrap.backend.backend import Backend, BackendOutputInfo, BackendParseException
-from topwrap.backend.generator import GeneratorNotImplementedError
+from topwrap.backend.generator import GeneratorNotImplementedError, reserve_module_name
 from topwrap.backend.sv.generators import verilog_generators_map
 from topwrap.model.connections import ConstantConnection, InterfaceConnection, Port, PortConnection
 from topwrap.model.hdl_types import LogicArray, LogicBitSelect
@@ -507,7 +507,7 @@ class IPXACTBackend(Backend[IPXACTOutput]):
 
     @override
     def represent(self, module: Module) -> IPXACTOutput:
-        if module.has_structure and module.interconnects:
+        if any(mod.interconnects for mod in module.hierarchy()):
             # Interconnect lowering mutates the module.
             used_module = copy.deepcopy(module)
         else:
@@ -518,9 +518,11 @@ class IPXACTBackend(Backend[IPXACTOutput]):
 
             designs_to_parse = queue.SimpleQueue()
             added_modules = set()
-            parsed_components = [self.represent_component(used_module, {})]
+            parameter_to_uuid: Dict[ObjectId[Parameter], str] = {}
+            parsed_components = [self.represent_component(used_module, parameter_to_uuid)]
 
             iface_definitions = []
+            used_names = {mod.id.name for mod in used_module.hierarchy()}
 
             for mod in used_module.hierarchy():
                 for iface in mod.interfaces:
@@ -535,13 +537,12 @@ class IPXACTBackend(Backend[IPXACTOutput]):
                             raise GeneratorNotImplementedError(interconnect, self)
 
                         generator = verilog_generators_map[type(interconnect)]()
-                        generator.add_module_instance(interconnect)
+                        reserve_module_name(generator.add_module_instance(interconnect), used_names)
 
             parsed_designs = []
 
             designs_to_parse.put(des)
             while not designs_to_parse.empty():
-                parameter_to_uuid: Dict[ObjectId[Parameter], str] = {}
                 current_des = designs_to_parse.get()
                 # first parse all components and add designs if present
                 for component in current_des.components:

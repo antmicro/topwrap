@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 from abc import ABC, abstractmethod
+from dataclasses import replace
 from typing import Any, Generic, TypeVar
 
 from topwrap.backend.backend import Backend
@@ -28,6 +29,19 @@ _INTERCONNECT = TypeVar("_INTERCONNECT", bound=Interconnect)
 
 CLK_PORT_NAME = "clk"
 RST_PORT_NAME = "rst"
+
+
+def reserve_module_name(instance: ModuleInstance, used_names: set[str]):
+    name = instance.module.id.name
+    if name in used_names:
+        base = f"{instance.parent.id.name}_{name}"
+        name = base
+        suffix = 2
+        while name in used_names:
+            name = f"{base}_{suffix}"
+            suffix += 1
+        instance.module.id = replace(instance.module.id, name=name)
+    used_names.add(name)
 
 
 class GeneratorNotImplementedError(Exception):

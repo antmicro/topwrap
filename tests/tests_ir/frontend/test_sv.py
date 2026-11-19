@@ -29,7 +29,7 @@ from .test_ir_examples import TestIrExamples
 
 class TestSystemVerilogSlangParser:
     def test_type_alias(self):
-        front = SystemVerilogSlangParser()
+        front = SystemVerilogSlangParser(parse_structure=True)
 
         mod = """typedef logic[3:0] extreme_logic;
                  module inner(); typedef logic[1:0] weak_logic; endmodule"""
@@ -92,7 +92,7 @@ class TestSVFrontend:
         endmodule
         """
 
-        parsed = SystemVerilogFrontend().parse_str([source])
+        parsed = SystemVerilogFrontend(parse_structure=True).parse_str([source])
         top = next(module for module in parsed.modules if module.id.name == "top")
 
         assert top.implementation is Implementation.EXTERNAL
@@ -123,7 +123,7 @@ class TestSVFrontend:
             for o in back.serialize(back.represent(mod))
         )
 
-        front = SystemVerilogFrontend(interfaces=[sci_intf])
+        front = SystemVerilogFrontend(interfaces=[sci_intf], parse_structure=True)
         mods = {m.id.name: m for m in front.parse_str(sources).modules}
 
         intf = mods["advanced_top"].interfaces.find_by_name_or_error("SCI_ctrl")
@@ -241,7 +241,7 @@ endinterface
         endmodule
         """
 
-        out = SystemVerilogFrontend().parse_str([source])
+        out = SystemVerilogFrontend(parse_structure=True).parse_str([source])
         modules = {module.id.name: module for module in out.modules}
 
         assert set(modules) == {"top", "child"}

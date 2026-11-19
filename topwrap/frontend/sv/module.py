@@ -3079,6 +3079,8 @@ class _ModuleAstParserState:
 
     def parse(self) -> Module:
         body = self._build_module_header()
+        if not self.parser._parse_structure:
+            return self.mod
         self._init_parsing_state(body)
         self._connect_component_inputs()
         self._connect_external_outputs()
@@ -3132,8 +3134,13 @@ class SystemVerilogSlangParser:
         interfaces: Iterable[InterfaceDefinition] = (),
         src_man: Optional[ps.SourceManager] = None,
         skip_selects: bool = False,
+        *,
+        parse_structure: bool = False,
+        top_only: bool = False,
     ) -> None:
         self.src_man = ps.SourceManager() if src_man is None else src_man
+        self._parse_structure = parse_structure
+        self._top_only = top_only
         self._modules = {_ir_id_to_sv_str(m.id): m for m in modules}
         self._interfaces = {_ir_id_to_sv_str(itf.id): itf for itf in interfaces}
         self._submodules = {}
@@ -3182,8 +3189,9 @@ class SystemVerilogSlangParser:
             # with specific parameter values set.
             if isinstance(sym, pa.InstanceSymbol):
                 self._visit_instance_ast(sym, comp, True)
-                for csym in sym.body:
-                    sym_queue.append(csym)
+                if not self._top_only or sym.isInterface:
+                    for csym in sym.body:
+                        sym_queue.append(csym)
             # A `TypeAliasType` is a type alias. When encountered here it
             # specifically refers to a `typedef` construct. (But note that
             # this is not a concrete rule in other places of AST)

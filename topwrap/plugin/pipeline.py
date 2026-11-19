@@ -3,11 +3,11 @@
 
 import logging
 from pathlib import Path
-from typing import Optional
+from typing import Iterator, Optional
 
 from topwrap.cli import load_interfaces_from_repos, load_modules_from_repos
 from topwrap.config import library_scope
-from topwrap.model.module import Implementation, Module
+from topwrap.model.module import Module
 from topwrap.plugin.base import (
     BasePlugin,
     BuildContext,
@@ -150,23 +150,20 @@ class BuildPipeline:
 
     def _evaluate_validation(self, v: Validation, mod: Module):
         exceptions = []
-        if v.generated_only and mod.implementation is not Implementation.GENERATED:
+        if v.structure_only and not mod.has_structure:
             return []
         logger.info(f"Running validation: {v.name} on module {mod.id}")
         try:
             v.validate(mod, self.ctx)
         except ValidationException as e:
             exceptions.append((v.name, e, v.log_level))
-        if v.recursive:
-            for comp in mod.components:
-                exceptions.extend(self._evaluate_validation(v, comp.module))
         return exceptions
 
     def _process(self, skip_validation: bool = False):
         self.plugin_manager.trigger(BasePlugin.pre_transform, self.ctx)
         for t in self.transformations:
-            for mod in self.ctx.loaded_modules:
-                if t.generated_only and mod.implementation is not Implementation.GENERATED:
+            for mod in self._loaded_hierarchy():
+                if t.structure_only and not mod.has_structure:
                     continue
                 logger.info(f"Running transformation: {t.name}")
                 t.apply_transformation(mod, self.ctx)
@@ -175,7 +172,7 @@ class BuildPipeline:
         self.plugin_manager.trigger(BasePlugin.pre_validate, self.ctx)
         exceptions = []
         for v in self.validations:
-            for mod in self.ctx.loaded_modules:
+            for mod in self._loaded_hierarchy():
                 exceptions.extend(self._evaluate_validation(v, mod))
         if exceptions:
             fail = False
@@ -195,6 +192,14 @@ class BuildPipeline:
             logger.info(f"Generating output: {o.name}")
             o.generate_output(self.ctx)
         self.plugin_manager.trigger(BasePlugin.post_output_generation, self.ctx)
+
+    def _loaded_hierarchy(self) -> Iterator[Module]:
+        visited = set()
+        for root in self.ctx.loaded_modules:
+            for module in root.hierarchy():
+                if module._id not in visited:
+                    visited.add(module._id)
+                    yield module
 
     def build(
         self,

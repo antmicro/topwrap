@@ -47,7 +47,7 @@ def test_parse_hierarchy_matches_golden_kpm(sv_sources):
     golden_spec = canonical_spec(kpm_out.specification)
     golden_flow = canonical_flow(kpm_out.dataflow)
 
-    frontend = SystemVerilogFrontend()
+    frontend = SystemVerilogFrontend(parse_structure=True)
     modules = {m.id.name: m for m in frontend.parse_files(sv_sources).modules}
     top = modules["A"]
     assert all(module.implementation is Implementation.EXTERNAL for module in top.hierarchy())
@@ -60,7 +60,7 @@ def test_parse_hierarchy_matches_golden_kpm(sv_sources):
 
 def test_parse_hierarchy_sv_roundtrip(tmp_path: Path):
     sv_sources, include_dirs = get_caliptra_sources()
-    frontend = SystemVerilogFrontend(approach=FrontendApproach.BEST_EFFORT)
+    frontend = SystemVerilogFrontend(approach=FrontendApproach.BEST_EFFORT, parse_structure=True)
     modules = {
         m.id.name: m for m in frontend.parse_files(sv_sources, include_dirs=include_dirs).modules
     }

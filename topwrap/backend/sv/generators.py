@@ -98,8 +98,8 @@ class WishboneRRSystemVerilogGenerator(SystemVerilogGenerator[WishboneInterconne
                 size=size,
             )
         return SVFile(
-            content=verilog.convert(ic, name=f"interconnect_{interconnect.name}", emit_src=False),
-            name=f"interconnect_{interconnect.name}",
+            content=verilog.convert(ic, name=module_instance.module.id.name, emit_src=False),
+            name=module_instance.module.id.name,
             type=SVFileType.MODULE,
         )
 
@@ -218,7 +218,7 @@ class AXIVerilogGenerator(SystemVerilogGenerator[AXIInterconnect]):
                 "slaves": subordinate_names,
             }
 
-        name = f"interconnect_{interconnect.name}"
+        name = module_instance.module.id.name
 
         out = axi_interconnect_generator_plugin.generate_interconnect(config, name)
 

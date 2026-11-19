@@ -12,6 +12,7 @@ from topwrap.cli.package import _collect_sources
 from topwrap.frontend.sv.frontend import SystemVerilogFrontend
 from topwrap.frontend.yaml.module import ModuleDescriptionFrontend
 from topwrap.library import clear_index_cache, library_contents, module_index
+from topwrap.model.misc import Implementation
 from topwrap.util import get_config
 
 
@@ -28,6 +29,34 @@ def test_loaded_interfaces_are_unique_by_vlnv():
     interface_ids = [interface.id for interface in load_interfaces_from_repos()]
 
     assert len(interface_ids) == len(set(interface_ids))
+
+
+def test_package_does_not_parse_internal_structure(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    source = tmp_path / "existing.sv"
+    source.write_text("""
+module leaf(input logic a, output logic y);
+    assign y = a;
+endmodule
+module top(input logic a, output logic y);
+    leaf u(.a(a), .y(y));
+endmodule
+""")
+    output = tmp_path / "package"
+
+    def reject_structure(*args):
+        pytest.fail("Packaging must not recover module internals.")
+
+    monkeypatch.setattr(
+        "topwrap.frontend.sv.module._ModuleAstParserState._init_parsing_state", reject_structure
+    )
+    run_cli("package", str(source), "--output", str(output))
+
+    module = ModuleDescriptionFrontend().parse_file(output / "top.yaml")
+    assert module.implementation is Implementation.EXTERNAL
+    assert {port.name for port in module.ports} == {"a", "y"}
+    assert not module.components and not module.connections
+    assert "structure" not in yaml.safe_load((output / "top.yaml").read_text())
+    assert not (output / "leaf.yaml").exists()
 
 
 @pytest.mark.parametrize("approach", [None, "strict", "best-effort"])

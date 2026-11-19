@@ -34,7 +34,9 @@ SV_SOURCES, INCLUDE_DIRS = collect_filelist_sources(
 
 modules = {
     m.id.name: m
-    for m in SystemVerilogFrontend(approach=FrontendApproach.BEST_EFFORT, skip_selects=True)
+    for m in SystemVerilogFrontend(
+        approach=FrontendApproach.BEST_EFFORT, skip_selects=True, parse_structure=True
+    )
     .parse_files(SV_SOURCES, include_dirs=INCLUDE_DIRS)
     .modules
 }

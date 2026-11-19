@@ -27,6 +27,9 @@ Frontends that do not support `best_effort` behave as with `strict`.
 ### SystemVerilogFrontend
 
 SystemVerilogFrontend class is used to parse System Verilog and Verilog files.
+By default, parsed modules contain declarations only and use `Implementation.EXTERNAL`.
+This returns declarations for the root and instantiated modules without recovering their internal topology. `top_only=True` restricts collection to root declarations and is used by packaging.
+Use `SystemVerilogFrontend(parse_structure=True)` to recover internal topology for YAML export and diagrams. The modules remain external: the original HDL supplies their bodies. HDL packaging always uses declaration-only parsing and export.
 It supports both `strict` and `best_effort` approaches.
 
 The default `strict` approach raises `FrontendParseException` when the parser reports at least one error.
@@ -51,6 +54,10 @@ In particular, `best_effort` does not create a valid black-box component for an 
 The containing module can still be returned, but its components may not contain the unresolved instance.
 Similarly, syntax recovery can produce a module with missing ports or other incomplete IR.
 Callers using `best_effort` should therefore validate the returned modules, ports, interfaces, designs, and connections before using or storing them.
+
+### AutomaticFrontend
+
+`AutomaticFrontend` forwards modules and interface definitions from the frontends selected for each input format. Its `parse_structure=True` argument enables SystemVerilog hierarchy recovery; the default reads HDL declarations only.
 
 ### KpmFrontend
 

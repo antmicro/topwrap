@@ -32,7 +32,7 @@ All methods are passed the current {class}`~topwrap.plugin.base.BuildContext` wh
     :member-order: bysource
 ```
 
-Transformations and validations declare `generated_only`. When it is true, the pipeline runs the step only on modules with `Implementation.GENERATED`.
+Transformations and validations declare `structure_only`. When it is true, the pipeline runs them only on modules with internal structure (`Module.has_structure`), including modules with an existing external implementation.
 
 ## Build Context
 

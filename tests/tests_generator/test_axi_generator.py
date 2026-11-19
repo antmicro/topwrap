@@ -128,7 +128,7 @@ class TestAxiGenerator:
     def test_parsing(self):
         back = SystemVerilogBackend(all_pins=True, desc_comms=True, mod_stubs=True)
         [out] = back.serialize(back.represent(axi_soc_top), combine=True)
-        front = SystemVerilogFrontend(approach=FrontendApproach.BEST_EFFORT)
+        front = SystemVerilogFrontend(approach=FrontendApproach.BEST_EFFORT, parse_structure=True)
         modules = front.parse_str([out.content]).modules
         interconnect_module = modules[-1]
         for port in self.ports:

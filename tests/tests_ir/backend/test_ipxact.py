@@ -1,4 +1,5 @@
 import re
+from copy import deepcopy
 from pathlib import Path
 from typing import Any, Counter, Dict, List, Optional, Tuple
 
@@ -25,8 +26,8 @@ from examples.ir_examples.modules import (
     simp_top,
 )
 from topwrap.backend.ipxact.backend import IPXACTBackend
-from topwrap.model.misc import Parameter
-from topwrap.model.module import Module
+from topwrap.model.misc import Identifier, Parameter
+from topwrap.model.module import Implementation, Module, ModuleInstance
 
 IPXACT_NS = "http://www.accellera.org/XMLSchema/IPXACT/1685-2022"
 
@@ -38,6 +39,30 @@ EXPECTED_PORTMAP_RANGE_DIFF = (
 
 
 class TestIpxactInternals:
+    @pytest.mark.parametrize("implementation", list(Implementation))
+    def test_nested_interconnect_export_does_not_mutate_ir(self, implementation):
+        child = deepcopy(intr_top)
+        child.implementation = implementation
+        top = Module(
+            id=Identifier(name="outer"),
+            implementation=Implementation.GENERATED,
+            components=[ModuleInstance(name="u", module=child)],
+        )
+        components = list(child.components)
+        connections = list(child.connections)
+        backend = IPXACTBackend()
+
+        for _ in range(2):
+            output = backend.represent(top)
+            assert list(child.components) == components
+            assert list(child.connections) == connections
+            design = next(d for d, _ in output.design if d.name == f"{child.id.name}.design")
+            names = [
+                instance.instanceName for instance in design.componentInstances.componentInstance
+            ]
+            assert len(names) == len(set(names))
+            assert len(names) == len(components) + len(child.interconnects)
+
     def test_replacing_parameters(self):
         back = IPXACTBackend()
         uuids = {Parameter(name="WIDTH")._id: "someuuid"}

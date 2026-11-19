@@ -46,6 +46,28 @@ def yaml_sources() -> list[Path]:
 
 
 class TestAutomaticFrontend:
+    @pytest.mark.parametrize("frontend_type", [SystemVerilogFrontend, AutomaticFrontend])
+    @pytest.mark.parametrize("parse_structure", [False, True])
+    def test_hierarchy_recovery_is_opt_in(self, tmp_path: Path, frontend_type, parse_structure):
+        source = tmp_path / "existing.sv"
+        source.write_text("""
+module leaf(input logic a);
+endmodule
+module top(input logic a);
+    leaf u(.a(a));
+endmodule
+""")
+        options = {"parse_structure": True} if parse_structure else {}
+        parsed = frontend_type(**options).parse_files([source])
+        assert {module.id.name for module in parsed.modules} == {"top", "leaf"}
+        top = next(module for module in parsed.modules if module.id.name == "top")
+
+        assert bool(top.components) == parse_structure
+        assert bool(top.connections) == parse_structure
+        if not parse_structure:
+            assert all(not module.has_structure for module in parsed.modules)
+        assert all(module.implementation.value == "external" for module in top.hierarchy())
+
     def test_automatic_frontend(
         self,
         kpm_sources: list[Path],

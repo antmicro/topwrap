@@ -18,6 +18,8 @@ Interconnect-specific generators inheritance from backend-specific (e.g. {class}
 
 Generated HDL must use the port names returned by {meth}`~topwrap.backend.generator.Generator.get_name()`.
 The default module name is `interconnect_{interconnect.name}`.
+Backends may rename it to avoid collisions.
+Generate HDL using `module_instance.module.id.name` so the definition and its instances agree.
 {meth}`~topwrap.backend.generator.Generator.add_module_instance()` creates a `ModuleInstance` and adds it to the {class}`~topwrap.model.module.Module` containing the interconnect.
 Override it when the generated HDL requires a different declaration.
 

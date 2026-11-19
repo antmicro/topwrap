@@ -11,7 +11,7 @@ from jinja2 import Template
 from typing_extensions import override
 
 from topwrap.backend.backend import Backend, BackendOutputInfo
-from topwrap.backend.generator import GeneratorNotImplementedError
+from topwrap.backend.generator import GeneratorNotImplementedError, reserve_module_name
 from topwrap.backend.sv.common import SVFile, SVFileType, get_template
 from topwrap.backend.sv.generators import verilog_generators_map
 from topwrap.backend.sv.module import SystemVerilogModuleBackend
@@ -118,8 +118,11 @@ class SystemVerilogBackend(Backend[SVOutput]):
             log_module_interfaces(logger, mod)
 
         interconnects = []
+        used_names = {mod.id.name for mod in module.hierarchy()}
         for des in mods_to_repr:
-            interconnects += [self.represent_interconnect(it) for it in des.interconnects]
+            interconnects += [
+                self.represent_interconnect(it, used_names=used_names) for it in des.interconnects
+            ]
 
         pkg = pkg_name = None
         if len(pkg_items) > 0:
@@ -189,15 +192,17 @@ class SystemVerilogBackend(Backend[SVOutput]):
     def represent_interconnect(
         self,
         interconnect: Interconnect,
+        *,
+        used_names: Optional[set[str]] = None,
     ) -> SVFile:
         if type(interconnect) not in verilog_generators_map:
             raise GeneratorNotImplementedError(interconnect, self)
 
         generator = verilog_generators_map[type(interconnect)]()
 
-        verilog_file = generator.generate(
-            interconnect,
-            generator.add_module_instance(interconnect),
-        )
+        instance = generator.add_module_instance(interconnect)
+        if used_names is not None:
+            reserve_module_name(instance, used_names)
+        verilog_file = generator.generate(interconnect, instance)
 
         return verilog_file

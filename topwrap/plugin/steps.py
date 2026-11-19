@@ -26,7 +26,7 @@ from topwrap.frontend.yaml.frontend import YamlFrontend
 from topwrap.fuse_helper import FuseSocBuilder
 from topwrap.library import fusesoc_core_of
 from topwrap.model.config import ConfigDescription
-from topwrap.model.module import Module
+from topwrap.model.module import Implementation, Module
 from topwrap.plugin.base import (
     BuildContext,
     BuildException,
@@ -68,8 +68,8 @@ class Transformation(ABC):
     #: Priority of the transformation. Transformations are applied in order of decreasing priority.
     priority: int
 
-    #: Restrict this transformation to generated modules.
-    generated_only: bool
+    #: Restrict this transformation to modules with internal structure.
+    structure_only: bool
 
     @abstractmethod
     def apply_transformation(self, mod: Module, ctx: BuildContext):
@@ -88,14 +88,11 @@ class Validation(ABC):
     #: Priority of the validation. Validations are performed in order of decreasing priority.
     priority: int
 
-    #: Restrict this validation to generated modules.
-    generated_only: bool
+    #: Restrict this validation to modules with internal structure.
+    structure_only: bool
 
     # The number corresponding to the log level of a validation check
     log_level: int
-
-    # If true, look recursively through the whole design tree
-    recursive: bool = False
 
     @abstractmethod
     def validate(self, mod: Module, ctx: BuildContext):
@@ -235,7 +232,7 @@ class KpmInputStage(InputStage):
 class InterfaceFlattenTransformation(Transformation):
     name = "Flatten all interface modports on the module into plain ports"
     priority = 0
-    generated_only = False
+    structure_only = False
 
     @override
     def apply_transformation(self, mod: Module, ctx: BuildContext):
@@ -306,7 +303,9 @@ class FuseSocOutputStage(OutputStage):
         fuse_builder.add_source(Path(f"{ctx.top_module.id.name}.sv"), "systemVerilogSource")
 
         for module in ctx.top_module.hierarchy():
-            if module is ctx.top_module or not module.refs:
+            if not module.refs or (
+                module is ctx.top_module and module.implementation is Implementation.GENERATED
+            ):
                 continue
             vlnv = fusesoc_core_of(module.refs[0].file)
             if vlnv is not None:
@@ -504,8 +503,7 @@ class YamlDeclarationOutputStage(OutputStage):
 class DomainAssignedValidation(Validation):
     name: str = "Check whether clock and reset domains are assigned"
     priority: int = 10
-    generated_only: bool = True
-    recursive = True
+    structure_only: bool = True
 
     def __init__(self, log_level: int):
         self.log_level = log_level
@@ -536,8 +534,7 @@ class DomainAssignedValidation(Validation):
 class DomainDrivenValidationStage(Validation):
     name: str = "Check whether clock and reset domains are driven"
     priority: int = 10
-    generated_only: bool = True
-    recursive = True
+    structure_only: bool = True
 
     def __init__(self, log_level: int):
         self.log_level = log_level
@@ -561,8 +558,7 @@ class DomainDrivenValidationStage(Validation):
 class InterconnectHasManagerSubordinateValidation(Validation):
     name: str = "Check whether each interconnect has at least one subordinate and one manager"
     priority: int = 10
-    generated_only: bool = True
-    recursive = True
+    structure_only: bool = True
 
     def __init__(self, log_level: int):
         self.log_level = log_level
@@ -584,8 +580,7 @@ class InterconnectHasManagerSubordinateValidation(Validation):
 class InterconnectHasClockReset(Validation):
     name: str = "Check whether each interconnect has a clock and a reset"
     priority: int = 10
-    generated_only: bool = True
-    recursive = True
+    structure_only: bool = True
 
     def __init__(self, log_level: int):
         self.log_level = log_level

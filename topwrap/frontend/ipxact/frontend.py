@@ -153,9 +153,12 @@ class IpXactFrontend(Frontend):
             for parameter in comp.parameters.parameter:
                 uuid = parameter.parameterId
                 # When there isn't rtl parameter for that IPXACT parameter
-                if uuid not in rtl_parameters:
+                if (
+                    uuid not in rtl_parameters
+                    and ir_module.implementation is not Implementation.GENERATED
+                ):
                     continue
-                name = rtl_parameters[uuid]
+                name = rtl_parameters.get(uuid, parameter.name)
                 default_value = parameter.value.get_valueOf_()
                 parameter_ir = Parameter(name=name, default_value=ElaboratableValue(default_value))
                 ir_module.add_parameter(parameter_ir)
