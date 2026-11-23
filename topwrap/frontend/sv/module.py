@@ -3492,6 +3492,19 @@ class SystemVerilogSlangParser:
             sym = sym.targetType.type
         return sym
 
+    def _dimension_expr_text(self, expr: psy.SyntaxNode) -> str:
+        if isinstance(expr, psy.BinaryExpressionSyntax):
+            left = self._dimension_expr_text(expr.left)
+            right = self._dimension_expr_text(expr.right)
+            return f"{left} {expr.operatorToken.rawText} {right}"
+        if isinstance(expr, psy.ParenthesizedExpressionSyntax):
+            inner = self._dimension_expr_text(expr.expression)
+            return f"({inner})"
+        if isinstance(expr, psy.PrefixUnaryExpressionSyntax):
+            operand = self._dimension_expr_text(expr.operand)
+            return f"{expr.operatorToken.rawText} {operand}"
+        return str(expr).strip()
+
     # `SyntaxNode` is a common base type for all CST objects, just like `Symbol`
     # is a base type for all AST objects
     def _extract_dimensions_cst(
@@ -3507,13 +3520,14 @@ class SystemVerilogSlangParser:
             # A dimension defined by a single number - its size, e.g.: `logic var1[4];`
             if isinstance(spec.selector, psy.BitSelectSyntax):
                 yield Dimensions(
-                    upper=ElaboratableValue(str(spec.selector.expr)) - ElaboratableValue(1)
+                    upper=ElaboratableValue(self._dimension_expr_text(spec.selector.expr))
+                    - ElaboratableValue(1)
                 )
             # A dimension defined by a bit range, e.g.: `logic var1[0:3];`
             elif isinstance(spec.selector, psy.RangeSelectSyntax):
                 yield Dimensions(
-                    upper=ElaboratableValue(str(spec.selector.left)),
-                    lower=ElaboratableValue(str(spec.selector.right)),
+                    upper=ElaboratableValue(self._dimension_expr_text(spec.selector.left)),
+                    lower=ElaboratableValue(self._dimension_expr_text(spec.selector.right)),
                 )
             else:
                 logger.error(f"Unexpected dimensions selector: {type(spec.selector)}")

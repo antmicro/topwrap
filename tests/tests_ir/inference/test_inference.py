@@ -20,11 +20,14 @@ from tests.data.data_ir.inference.subprefix import subprefix
 from tests.data.data_ir.inference.wb_if import wb_intf
 from tests.tests_ir.backend.test_yaml import get_intf_def_by_id_or_error
 from topwrap.backend.yaml.backend import ModuleDescriptionBackend
+from topwrap.backend.yaml.common.interface_schema import InterfaceDefinitionDescription
+from topwrap.frontend.frontend import FrontendApproach
 from topwrap.frontend.sv.frontend import SystemVerilogFrontend
+from topwrap.frontend.yaml.interface import InterfaceDefinitionDescriptionFrontend
 from topwrap.frontend.yaml.module import ModuleDescriptionFrontend
 from topwrap.library import resolve_interface_definition
 from topwrap.model.connections import Port, PortDirection, ReferencedPort
-from topwrap.model.hdl_types import Bit, BitStruct, StructField
+from topwrap.model.hdl_types import Bit, Bits, BitStruct, StructField
 from topwrap.model.inference.inference import infer_interfaces_from_module
 from topwrap.model.interface import (
     Interface,
@@ -77,6 +80,44 @@ class TestInterfaceInference:
         width = interface.parameters.get(parameterized_bus_definition.parameters[0]._id)
         if width is not None:
             assert simple_eval(width.value, names={"MW": 16}) == 32
+
+    @pytest.mark.parametrize("bound", ["WIDTH-1", " WIDTH-1", "          WIDTH -   1"])
+    def test_interface_inference_with_packed_dimension_whitespace(self, bound: str):
+        source = f"""
+        module example #(parameter WIDTH = 8) (
+            input logic [{bound}:0] data
+        );
+        endmodule
+        """
+        definition = InterfaceDefinitionDescriptionFrontend().parse(
+            InterfaceDefinitionDescription.from_yaml("""
+                id: {vendor: example, library: example, name: example}
+                parameters: {WIDTH: 8}
+                signals:
+                  data:
+                    pattern: data
+                    modes: {manager: [out, required], subordinate: [in, required]}
+                    bound: [WIDTH-1, 0]
+            """)
+        )
+        [module] = (
+            SystemVerilogFrontend(approach=FrontendApproach.BEST_EFFORT).parse_str([source]).modules
+        )
+
+        port_type = module.ports[0].type
+        assert isinstance(port_type, Bits)
+        assert port_type.dimensions[0].upper.value == "WIDTH - 1"
+
+        infer_interfaces_from_module(module, [definition])
+
+        [interface] = module.interfaces
+        assert interface.definition == definition
+        assert interface.mode == InterfaceMode.SUBORDINATE
+        data = interface.signals[definition.signals[0]._id]
+        assert data is not None
+        assert data.io.name == "data"
+        width = interface.parameters[definition.parameters[0]._id]
+        assert simple_eval(str(width.value), names={"WIDTH": 16}) == 16
 
     def test_basic(self):
         bbox_exts = [
