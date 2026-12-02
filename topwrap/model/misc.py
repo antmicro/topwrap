@@ -201,7 +201,8 @@ class ElaboratableValue:
             case ComplexParameter(val, wid):
                 match val:
                     case int():
-                        return f"{wid}'d{val}"
+                        sign = "-" if val < 0 else ""
+                        return f"{sign}{wid}'d{abs(val)}"
                     case str():
                         return f"{wid}'({val})"
 

@@ -62,9 +62,9 @@ def kpm_dir_to_ir_intf(dir: KpmDirection) -> InterfaceMode:
 
 
 def kpm_val_to_elab_val(kpm_val: str) -> ElaboratableValue:
-    if match := re.fullmatch(r"(?P<width>\d+)'[dD](?P<value>\d+)", kpm_val):
+    if match := re.fullmatch(r"(?P<sign>-?)(?P<width>\d+)'[dD](?P<value>\d+)", kpm_val):
         return ElaboratableValue(
-            ComplexParameter(width=int(match["width"]), value=int(match["value"]))
+            ComplexParameter(width=int(match["width"]), value=int(match["sign"] + match["value"]))
         )
     if match := re.fullmatch(r"(?P<width>\d+)'\((?P<value>.*)\)", kpm_val):
         return ElaboratableValue(ComplexParameter(width=int(match["width"]), value=match["value"]))
