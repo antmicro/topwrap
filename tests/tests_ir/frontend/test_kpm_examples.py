@@ -217,6 +217,7 @@ class TestKpmFrontendHDMIExample:
         """
         Check that the module has all expected external ports.
         """
+        # Parsed without the source modules: the specification carries no port widths.
         assert _module_port_dict(hdmi_module) == {
             "HDMI_CLK_N": (PortDirection.OUT, "1"),
             "HDMI_CLK_P": (PortDirection.OUT, "1"),

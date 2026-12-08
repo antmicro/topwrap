@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any, Counter, Dict, List, Optional, Tuple
 
 import pytest
+import yaml
 from deepdiff import DeepDiff
 from lxml import etree as ET
 from xmldiff import actions as xmldiff_actions
@@ -25,7 +26,9 @@ from examples.ir_examples.modules import (
     intr_top,
     simp_top,
 )
+from topwrap.backend.backend import BackendParseException
 from topwrap.backend.ipxact.backend import IPXACTBackend
+from topwrap.frontend.yaml.module import ModuleDescriptionFrontend
 from topwrap.model.misc import Identifier, Parameter
 from topwrap.model.module import Implementation, Module, ModuleInstance
 
@@ -39,6 +42,39 @@ EXPECTED_PORTMAP_RANGE_DIFF = (
 
 
 class TestIpxactInternals:
+    @pytest.mark.parametrize(
+        "target, source, error",
+        [
+            ("y", "~a", "inverted connections"),
+            ("y", "a[3:0]", "selected port connections"),
+            ("y[3:0]", "a", "selected port connections"),
+            ("y[3:0]", 1, "selected port connections"),
+        ],
+    )
+    def test_unsupported_connection_operations_are_rejected(self, target, source, error):
+        module = ModuleDescriptionFrontend().parse_str(
+            yaml.safe_dump(
+                {
+                    "id": "example.org:test:top:1.0",
+                    "signals": {"in": [["a", 7, 0]], "out": [["y", 7, 0]]},
+                    "structure": {
+                        "ips": {
+                            "u": {
+                                "module": {
+                                    "id": "example.org:test:leaf:1.0",
+                                    "implementation": "external",
+                                    "signals": {"in": [["y", 7, 0]]},
+                                }
+                            }
+                        },
+                        "connections": {"ports": {"u": {target: source}}},
+                    },
+                }
+            )
+        )
+        with pytest.raises(BackendParseException, match=error):
+            IPXACTBackend().represent(module)
+
     @pytest.mark.parametrize("implementation", list(Implementation))
     def test_nested_interconnect_export_does_not_mutate_ir(self, implementation):
         child = deepcopy(intr_top)

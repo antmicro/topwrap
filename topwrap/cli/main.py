@@ -374,6 +374,7 @@ class KPM:
                         list(yamlfiles),
                         ctx.positions,
                         design,
+                        ctx.loaded_modules,
                     ),
                     client_ready_event,
                 )

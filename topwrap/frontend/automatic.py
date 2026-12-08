@@ -67,6 +67,7 @@ class AutomaticFrontend(Frontend):
 
         modules = list[Module]()
         interfaces = list[InterfaceDefinition]()
+        positions = {}
 
         for frontend, sources in split.items():
             parser = frontend(
@@ -77,8 +78,9 @@ class AutomaticFrontend(Frontend):
             frontend_output = parser.parse_files(sources, include_dirs=include_dirs)
             modules.extend(frontend_output.modules)
             interfaces.extend(frontend_output.interfaces)
+            positions.update(frontend_output.positions)
 
-        return FrontendParseOutput(modules=modules, interfaces=interfaces)
+        return FrontendParseOutput(modules=modules, interfaces=interfaces, positions=positions)
 
     def parse_files_with_unknown_info(self, sources: Iterable[Path]) -> UnknownInfoOutput:
         """

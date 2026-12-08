@@ -2,6 +2,39 @@
   "version": "20250623.14",
   "graphs": [
     {
+      "additionalData": {
+        "externals": {
+          "01f7a406-4832-4c1d-894c-49e285d0650c": "HDMI_CLK_P",
+          "26824216-87c3-4d7a-b5f6-86c2a5568194": "ddr_clk_n",
+          "2865e9ab-18e3-419f-a8fb-ac358e788422": "ddr_bankaddr",
+          "3fb51426-e15c-46ce-b572-85e45dbfc2cd": "HDMI_D0_P",
+          "448d6e3e-129a-4d3e-a54a-61bc844b45e5": "ddr_clk",
+          "48167975-0527-49ce-83a2-aca4336c3158": "ddr_ras_n",
+          "4cf6384a-ec83-4ec3-abef-e6fcbcf9a327": "ddr_cke",
+          "4d3ef89c-a817-49a1-983b-1f7288104096": "ps_mio",
+          "5340a37a-f27e-4e5d-9b1b-b85750608e35": "ddr_dqs",
+          "6bc3e71d-b388-4995-91f0-0fe120aaed19": "ddr_drstb",
+          "6d62ce48-8ee3-40f4-8e0f-a9c9f096077b": "HDMI_D1_N",
+          "760717f0-52a5-4926-8b1c-ea15e505fc6c": "HDMI_D1_P",
+          "7627d637-c1b5-4c01-a740-ae3796d504d0": "ddr_cs_n",
+          "76ff2552-405d-43ee-8e7f-737aff25f47f": "ddr_cas_n",
+          "86b8e099-6bb5-4454-a659-e6fe22ba85d3": "ddr_dm",
+          "88b95c56-4db5-4f53-b90b-d376e912aab6": "ddr_addr",
+          "9049a2f3-4a85-43a3-86cc-3fd19855cdb1": "ddr_dqs_n",
+          "96430fe3-ed70-498f-8ccb-60f430e409ff": "ddr_odt",
+          "a0171ec0-0fc3-4b84-a15a-7fbc5174b7f7": "ps_porb",
+          "a35d73a8-6cf8-43af-a5d2-60e4899d5ea4": "HDMI_D2_P",
+          "a7a6e3c6-8429-4dfd-a71d-0df5a09dc5f0": "ddr_vr_n",
+          "a97dc43d-dd8a-4e10-942b-4a7d54e610ad": "ps_srstb",
+          "bf6d8194-b746-436b-a698-dfad45737f6a": "ddr_vr",
+          "c25c1ca7-a9d7-4552-8e32-171daf954d84": "ps_clk",
+          "c7ed7200-eb27-48ee-ad34-1be47572a3aa": "HDMI_CLK_N",
+          "ce01bcec-2a5e-4ddf-9c4f-769aa5e77fa4": "HDMI_D2_N",
+          "ce051e39-95ba-4c07-a07b-ef04ae1c8d4d": "ddr_dq",
+          "eb479bf4-7655-4a1d-b946-41f0945b7413": "ddr_web",
+          "f0730ce1-737c-442e-ad7a-0f5484bb00ef": "HDMI_D0_N"
+        }
+      },
       "connections": [
         {
           "from": "ecbec685-039c-49cb-b8af-9d1676a8c340",
@@ -274,39 +307,39 @@
           "to": "58a9da28-2017-4505-92b8-5eb56532bc05"
         },
         {
-          "from": "c4a84fca-fe6d-4763-9f18-e0b21eda3ff6",
-          "id": "0d1cf34b-ffac-4888-8c0b-f647690fdf08",
-          "to": "3aca6827-fdfd-45b5-bec5-30cda9bc038a"
+          "from": "3aca6827-fdfd-45b5-bec5-30cda9bc038a",
+          "id": "824ca39f-ebe0-49ef-811b-abb7338fb657",
+          "to": "c4a84fca-fe6d-4763-9f18-e0b21eda3ff6"
         },
         {
-          "from": "94bdd54b-86c5-4f00-9137-9149629935f3",
-          "id": "3b451cde-e4a0-4ae9-9e7f-9b101733dec2",
-          "to": "38ead9aa-fede-43c4-96e3-b9155883050a"
+          "from": "38ead9aa-fede-43c4-96e3-b9155883050a",
+          "id": "ce87b809-cf6b-455a-a468-dbaefedac906",
+          "to": "94bdd54b-86c5-4f00-9137-9149629935f3"
         },
         {
-          "from": "27ac27de-b4a3-4fcd-ab66-8c474bb9d84f",
-          "id": "4a85d421-e2d2-47ab-a963-1db517dcefbb",
-          "to": "5c337e39-3bea-46cb-88b4-700deaf52fdd"
+          "from": "5c337e39-3bea-46cb-88b4-700deaf52fdd",
+          "id": "54e682c6-ee18-410c-a491-5c48c6f93fa6",
+          "to": "27ac27de-b4a3-4fcd-ab66-8c474bb9d84f"
         },
         {
-          "from": "b2c56cf8-976b-423b-be6f-73011ed04599",
-          "id": "bbc8ae41-f79a-442e-bd8c-329d134f0567",
-          "to": "a757c799-0840-43f0-969b-45650a981196"
+          "from": "a757c799-0840-43f0-969b-45650a981196",
+          "id": "549fe63a-ca50-4a3c-828b-61028ccd8c14",
+          "to": "b2c56cf8-976b-423b-be6f-73011ed04599"
         },
         {
-          "from": "3c17513f-2c4c-41dd-9b18-81fc41096ae8",
-          "id": "08e2c8fa-7f44-4bde-9c9e-02b7785ac09e",
-          "to": "4891714d-c4b1-4c56-9cce-3c077c9f0a5b"
+          "from": "4891714d-c4b1-4c56-9cce-3c077c9f0a5b",
+          "id": "075d6afc-1440-4566-aee8-2cb7241076e6",
+          "to": "3c17513f-2c4c-41dd-9b18-81fc41096ae8"
         },
         {
-          "from": "0094f513-b845-4929-8913-2fffb6db393d",
-          "id": "0abdeec6-ebb4-482e-a178-dec03c8a81af",
-          "to": "8f3832a3-2965-4782-9ff2-4a2db8cd9971"
+          "from": "8f3832a3-2965-4782-9ff2-4a2db8cd9971",
+          "id": "8c8e2d65-669b-4cdc-ad5b-5742ef53a9a8",
+          "to": "0094f513-b845-4929-8913-2fffb6db393d"
         },
         {
-          "from": "1020ddf6-25db-44fc-bcd9-a2840d1c26a2",
-          "id": "bf571870-8d0f-4e91-af5f-98c2df24011a",
-          "to": "47fe541a-e8b2-4119-9b0b-861a0ab60590"
+          "from": "47fe541a-e8b2-4119-9b0b-861a0ab60590",
+          "id": "2a69abbe-590f-47c9-95d9-06b5387b21ae",
+          "to": "1020ddf6-25db-44fc-bcd9-a2840d1c26a2"
         },
         {
           "from": "f61a5269-9c3d-4e4b-98a3-ffeb14411eee",
@@ -314,9 +347,9 @@
           "to": "189b4e45-6120-4ed8-9a1d-9856df68a655"
         },
         {
-          "from": "7fc4d645-0cf8-47dc-99f9-93176e5062af",
-          "id": "e056f186-27cf-47f6-a98d-98e04a05767d",
-          "to": "2ae83790-33a1-4a26-9375-d6498dd95f41"
+          "from": "2ae83790-33a1-4a26-9375-d6498dd95f41",
+          "id": "50904f65-4ac6-4039-a2f2-d366db530e36",
+          "to": "7fc4d645-0cf8-47dc-99f9-93176e5062af"
         },
         {
           "from": "20c0e38d-e862-4b81-b54a-204248774742",
@@ -324,9 +357,9 @@
           "to": "47578e4b-0568-4533-b128-4aa59cfe82cd"
         },
         {
-          "from": "9feb3b97-effc-468f-9094-c4b893806884",
-          "id": "6f5dadb7-d74e-4875-965b-6534bfa51b96",
-          "to": "2c017ea7-c820-411f-982b-093869e2408d"
+          "from": "2c017ea7-c820-411f-982b-093869e2408d",
+          "id": "7bc74dc9-4179-48e0-96a4-f8dd3fd058c7",
+          "to": "9feb3b97-effc-468f-9094-c4b893806884"
         },
         {
           "from": "5ddfc6ea-ed43-43c5-a781-492fba11f13e",
@@ -339,9 +372,9 @@
           "to": "a39f4026-7472-48fc-9bd0-2b0f7d8b3484"
         },
         {
-          "from": "38553644-db90-4a74-90ba-4c29580976ce",
-          "id": "014875cc-9acb-4ce1-90aa-757e585eca0b",
-          "to": "bbb202f8-ab59-442f-99cc-02f48e36396e"
+          "from": "bbb202f8-ab59-442f-99cc-02f48e36396e",
+          "id": "c7ed1c49-ad71-412f-91c7-b50526f2494a",
+          "to": "38553644-db90-4a74-90ba-4c29580976ce"
         },
         {
           "from": "dc04c2f2-b1ea-4132-9a0b-44e0b4d6d8b7",
@@ -354,14 +387,14 @@
           "to": "c07773c6-223a-42ab-80da-f2e19a448439"
         },
         {
-          "from": "a321c0fc-d749-4f4e-a6c4-dbfb93d722ec",
-          "id": "9c581868-d500-4e44-9840-0aeab25dd386",
-          "to": "99c759f6-429e-44c6-9d0d-a7821fa05350"
+          "from": "99c759f6-429e-44c6-9d0d-a7821fa05350",
+          "id": "ab235380-f849-4961-9f4e-16e018c94b5a",
+          "to": "a321c0fc-d749-4f4e-a6c4-dbfb93d722ec"
         },
         {
-          "from": "1bfbe82e-6c64-4270-9701-effc8b8635a2",
-          "id": "5973840b-26d9-4ab2-b3ae-f2ead6189cc4",
-          "to": "d20a8bb0-09e3-468e-ad11-281c3d6c9882"
+          "from": "d20a8bb0-09e3-468e-ad11-281c3d6c9882",
+          "id": "0df1e945-08de-4b62-b90e-f457518ec885",
+          "to": "1bfbe82e-6c64-4270-9701-effc8b8635a2"
         },
         {
           "from": "26029d12-09e0-47aa-8c99-c1e44ae87f69",
@@ -369,9 +402,9 @@
           "to": "d725f163-76b8-431b-b8d4-f0fc98c5a944"
         },
         {
-          "from": "b8060dcc-3389-42f8-a446-67a705b1973b",
-          "id": "3af11eba-ef87-45e3-817b-88fd28443733",
-          "to": "06851a76-7747-43b4-b3fd-ec79c0379dd5"
+          "from": "06851a76-7747-43b4-b3fd-ec79c0379dd5",
+          "id": "61b4bc80-5e7b-488b-bfce-69fc91441f48",
+          "to": "b8060dcc-3389-42f8-a446-67a705b1973b"
         },
         {
           "from": "0f2f6a5d-8d5e-4643-ac0e-9cbfecb4ad40",

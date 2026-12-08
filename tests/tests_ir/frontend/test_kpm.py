@@ -9,6 +9,7 @@ import pytest
 from pipeline_manager.dataflow_builder.data_structures import OutOfSpecificationNodeError
 
 from examples.ir_examples.modules import ALL_MODULES
+from topwrap.backend.kpm.backend import KpmBackend
 from topwrap.backend.kpm.common import (
     ClockDomainMetanode,
     LayerType,
@@ -22,7 +23,7 @@ from topwrap.frontend.kpm.dataflow import KpmDataflowFrontend
 from topwrap.frontend.kpm.frontend import KpmFrontend
 from topwrap.frontend.kpm.specification import KpmSpecificationFrontend
 from topwrap.frontend.yaml.module import ModuleDescriptionFrontend
-from topwrap.model.connections import PortDirection, ReferencedPort
+from topwrap.model.connections import PortConnection, PortDirection, ReferencedPort
 from topwrap.model.hdl_types import Bits, Dimensions
 from topwrap.model.interface import InterfaceDefinition
 from topwrap.model.misc import ElaboratableValue, Identifier
@@ -95,6 +96,157 @@ class TestKpmSpecificationFrontend:
 
 
 class TestKpmDataflowFrontend:
+    def test_gui_edits_update_supplied_declarations(self):
+        top = ModuleDescriptionFrontend().parse_str("""
+id: example.org:test:original:1.0
+parameters: {WIDTH: 32}
+signals: {in: [[data, WIDTH-1, 0]], out: [removed]}
+structure: {}
+""")
+        backend = KpmBackend()
+        output = backend.represent(top)
+        graph = output.dataflow["graphs"][0]
+        graph["nodes"] = [n for n in graph["nodes"] if n.get("instanceName") != "removed"]
+        for node in graph["nodes"]:
+            if node.get("instanceName") == "data":
+                for interface in node["interfaces"]:
+                    if interface.get("externalName") == "data":
+                        interface["externalName"] = "renamed"
+            if node["name"] == "Identifier":
+                next(p for p in node["properties"] if p["name"] == "Name")["value"] = "edited"
+        frontend = KpmFrontend(modules=top.hierarchy())
+        frontend.top = top
+        contents = [item.content for item in backend.serialize(output)]
+        restored = frontend.parse_str(contents).modules[-1]
+        assert restored.id.name == "edited"
+        assert [port.name for port in restored.ports] == ["renamed"]
+        assert restored.ports[0].type.dimensions[0].upper.value == "WIDTH-1"
+        assert restored.parameters[0].default_value.elaborate() == 32
+
+    @pytest.mark.parametrize("implementation", ["external", "generated"])
+    @pytest.mark.parametrize("depth", [0, -1])
+    def test_supplied_declarations_survive_gui(self, implementation, depth):
+        top = ModuleDescriptionFrontend().parse_str(f"""
+id: example.org:test:top:1.0
+implementation: {implementation}
+parameters:
+  WIDTH: 16
+  REQUIRED: null
+  MASK: {{value: 3, width: 8}}
+signals:
+  in: [clk, rst, [data, WIDTH-1, 0]]
+clocks: {{system: {{signal: clk}}}}
+resets: {{system: {{signal: rst, polarity: active high, synchronous_to: system}}}}
+extensions: {{review: {{preserved: true}}}}
+structure:
+  clock_domains: {{default: {{signal: clk}}}}
+  reset_domains: {{default: {{signal: rst, polarity: active high, synchronous_to: default}}}}
+  ips:
+    child:
+      module:
+        id: example.org:test:child:1.0
+        implementation: external
+        parameters: {{WIDTH: 8}}
+        signals:
+          in: [clk, rst, {{name: data, bound: [WIDTH-1, 0], default: 0}}]
+        clocks: {{system: {{signal: clk}}}}
+        resets: {{system: {{signal: rst, polarity: active high, synchronous_to: system}}}}
+      parameters: {{WIDTH: WIDTH}}
+  connections:
+    ports:
+      child: {{data: data}}
+""")
+        backend = KpmBackend(depth=depth)
+        output = backend.represent(top)
+        restored = (
+            KpmFrontend(modules=top.hierarchy())
+            .parse_str([item.content for item in backend.serialize(output)])
+            .modules[-1]
+        )
+        assert restored.implementation is top.implementation
+        assert {
+            p.name: p.default_value.raw if p.default_value else None for p in restored.parameters
+        } == {p.name: p.default_value.raw if p.default_value else None for p in top.parameters}
+        assert (
+            restored.ports.find_by_name_or_error("data").type
+            == top.ports.find_by_name_or_error("data").type
+        )
+        assert restored.extensions[0].data == {"preserved": True}
+        assert restored.resets[0].synchronous_to is restored.clocks[0]
+        assert restored.clocks[0].clock is restored.ports.find_by_name_or_error("clk")
+        child = restored.components[0].module
+        assert child.ports.find_by_name_or_error("data").default_value.elaborate() == 0
+        assert child.resets[0].synchronous_to is child.clocks[0]
+        assert child.clocks[0].clock is child.ports.find_by_name_or_error("clk")
+
+    def test_external_declaration_has_a_loadable_dataflow(self):
+        top = ModuleDescriptionFrontend().parse_str("""
+id: example.org:test:external:1.0
+implementation: external
+signals: {in: [[data, 31, 0]]}
+""")
+        backend = KpmBackend()
+        output = backend.represent(top)
+        restored = (
+            KpmFrontend(modules=top.hierarchy())
+            .parse_str([item.content for item in backend.serialize(output)])
+            .modules[-1]
+        )
+        assert restored.implementation is Implementation.EXTERNAL
+        assert restored.ports[0].type.size.elaborate() == 32
+        assert not restored.has_structure
+
+    def test_nested_domains_and_inverters_stay_in_their_graph(self):
+        top = ModuleDescriptionFrontend().parse_str("""
+id: example.org:test:top:1.0
+signals: {in: [clk, rst, a], out: [y]}
+structure:
+  clock_domains: {default: {signal: clk}}
+  reset_domains: {default: {signal: rst, polarity: active high, synchronous_to: default}}
+  ips:
+    child:
+      module:
+        id: example.org:test:child:1.0
+        signals: {in: [clk, rst, a], out: [y]}
+        clocks: {system: {signal: clk}}
+        resets: {system: {signal: rst, polarity: active high, synchronous_to: system}}
+        structure:
+          clock_domains: {fast: {signal: clk}}
+          reset_domains: {fast: {signal: rst, polarity: active low, synchronous_to: fast}}
+          ips:
+            leaf:
+              module:
+                id: example.org:test:leaf:1.0
+                implementation: external
+                signals: {in: [clk, rst, a], out: [y]}
+                clocks: {system: {signal: clk}}
+                resets: {system: {signal: rst, polarity: active high, synchronous_to: system}}
+              clocks: {system: fast}
+              resets: {system: fast}
+          connections:
+            ports:
+              leaf: {a: '~a', y: y}
+  connections:
+    ports:
+      child: {a: a, y: y}
+""")
+        output = KpmBackend(depth=-1).represent(top)
+        frontend = KpmDataflowFrontend(top.hierarchy())
+
+        for _ in range(2):
+            restored, _ = frontend.parse(output.dataflow)
+            child = restored.components[0].module
+            assert [d.name for d in restored.clock_domains] == ["default"]
+            assert [d.name for d in restored.reset_domains] == ["default"]
+            assert [d.name for d in child.clock_domains] == ["fast"]
+            assert [d.name for d in child.reset_domains] == ["fast"]
+            assert all(d.parent is child for d in child.clock_domains)
+            assert all(d.parent is child for d in child.reset_domains)
+            assert len(child.connections) == 4
+            assert not any(isinstance(c, PortConnection) and c.invert for c in restored.connections)
+            assert all(d.parent is restored for d in restored.components[0].clocks.values())
+            assert all(d.parent is child for d in child.components[0].clocks.values())
+
     @pytest.mark.parametrize(
         ["file", "validator"],
         [

@@ -8,6 +8,7 @@ import marshmallow
 import pytest
 import yaml
 
+from topwrap.backend.ipxact.backend import IPXACTBackend
 from topwrap.backend.kpm.backend import KpmBackend
 from topwrap.backend.sv.backend import SystemVerilogBackend
 from topwrap.backend.yaml.backend import (
@@ -15,12 +16,17 @@ from topwrap.backend.yaml.backend import (
     ModuleDescriptionBackendException,
 )
 from topwrap.backend.yaml.common.module_schema import ModuleDescriptionFrontendException
+from topwrap.frontend.kpm.common import KpmFrontendParseException
 from topwrap.frontend.kpm.frontend import KpmFrontend
 from topwrap.frontend.yaml.frontend import YamlFrontend
 from topwrap.frontend.yaml.module import ModuleDescriptionFrontend
 from topwrap.model.connections import ConstantConnection, PortConnection, ReferencedPort
-from topwrap.model.misc import ElaboratableValue
-from topwrap.model.module import Implementation, ModuleDomainException
+from topwrap.model.misc import ElaboratableValue, Identifier
+from topwrap.model.module import Implementation, Module, ModuleDomainException, ModuleInstance
+from topwrap.plugin.base import OutputDir
+from topwrap.plugin.pipeline import BuildPipeline
+from topwrap.resource_field import FileReferenceHandler
+from topwrap.util import get_config
 
 
 def roundtrip(module):
@@ -61,6 +67,57 @@ def test_inline_module_with_spelled_out_default_is_the_same_module(tmp_path: Pat
 def test_module_requires_id():
     with pytest.raises(marshmallow.ValidationError, match="id"):
         YamlFrontend().parse_str(["signals: {in: [clk]}"])
+
+
+@pytest.mark.parametrize("external_root", [False, True])
+def test_external_structure_survives_exports_without_generating_hdl(external_root):
+    available = yaml.safe_load("""
+id: example.org:demo:available:1.0
+implementation: external
+signals: {in: [clk]}
+structure:
+  ips:
+    leaf:
+      module:
+        id: example.org:demo:leaf:1.0
+        implementation: external
+        signals: {in: [clk]}
+  connections:
+    ports:
+      leaf: {clk: clk}
+""")
+    document = (
+        available
+        if external_root
+        else {
+            "id": "example.org:demo:wrapper:1.0",
+            "signals": {"in": ["clk"]},
+            "structure": {
+                "ips": {"u": {"module": available}},
+                "connections": {"ports": {"u": {"clk": "clk"}}},
+            },
+        }
+    )
+    module = ModuleDescriptionFrontend().parse_str(yaml.safe_dump(document))
+    kpm = KpmBackend(depth=-1).represent(module)
+    gui_module = (
+        KpmFrontend()
+        .parse_str([json.dumps(kpm.specification), json.dumps(kpm.dataflow)])
+        .modules[-1]
+    )
+    for restored in (roundtrip(module), gui_module, roundtrip(gui_module)):
+        child = restored if external_root else restored.components[0].module
+        assert child.implementation is Implementation.EXTERNAL
+        assert child.components[0].module.implementation is Implementation.EXTERNAL
+        assert len(child.connections) == 1
+        assert len(restored.hierarchy()) == (2 if external_root else 3)
+        output = SystemVerilogBackend().represent(restored)
+        assert [item.name for item in output.modules] == ([] if external_root else ["wrapper"])
+    xact = IPXACTBackend().represent(module)
+    assert len(xact.design) == (1 if external_root else 2)
+    component = next(item for item in xact.components if item.name == "available")
+    assert component.model.instantiations.componentInstantiation
+    assert component.model.instantiations.designConfigurationInstantiation
 
 
 def test_invalid_implementation_is_rejected():
@@ -136,10 +193,10 @@ structure:
     assert constant.source.value == "1'b1"
     assert restored.components[0].module.implementation is Implementation.EXTERNAL
     specification = KpmBackend(depth=-1).represent(module)
-    parsed = KpmFrontend().parse_str(
-        [json.dumps(specification.specification), json.dumps(specification.dataflow)]
-    )
-    assert parsed.modules[-1].components[0].module.id.name == "leaf"
+    with pytest.raises(KpmFrontendParseException, match="selected port connections"):
+        KpmFrontend().parse_str(
+            [json.dumps(specification.specification), json.dumps(specification.dataflow)]
+        )
 
 
 @pytest.mark.parametrize("error", ["unknown_port", "unknown_parameter", "missing_value"])
@@ -338,7 +395,8 @@ structure: {}
 
 @pytest.mark.parametrize("inline", [False, True])
 @pytest.mark.parametrize("from_file", [False, True])
-def test_nested_memory_maps_match_top_level(tmp_path, inline, from_file):
+@pytest.mark.parametrize("gui_save", [False, True])
+def test_nested_memory_maps_match_top_level(tmp_path, inline, from_file, gui_save):
     child = """
 id: {name: bus_module}
 signals: {in: [clk, rst]}
@@ -373,12 +431,118 @@ structure:
         top = YamlFrontend().parse_files([top_path]).modules[0]
     else:
         top = YamlFrontend().parse_str([wrapper]).modules[0]
+    backend = KpmBackend(depth=-1)
+    dataflow = backend.represent(top)
+    # KPM treats matching template IDs as fresh instances and discards supplied graph contents.
+    template_ids = {graph["id"] for graph in dataflow.specification["graphs"]}
+    assert template_ids.isdisjoint(graph["id"] for graph in dataflow.dataflow["graphs"])
+    for graph in dataflow.dataflow["graphs"]:
+        for node in graph["nodes"]:
+            if node.get("instanceName") == "memory":
+                node["instanceName"] = "renamed_memory"
+    if gui_save:
+        pipeline = BuildPipeline.kpm_yaml_pipeline()
+        pipeline.prepare_str([json.dumps(dataflow.specification)], json.dumps(dataflow.dataflow))
+        pipeline.process()
+        pipeline.build(OutputDir(tmp_path, tmp_path))
+        built = tmp_path / "vendor_libdefault_wrapper_0.1.yaml"
+        saved = yaml.safe_load(built.read_text())
+        saved_child = saved["structure"]["ips"]["u"]["module"]
+        assert "renamed_memory" in saved_child["structure"]["ips"]
+        assert "map" in saved_child["structure"]["memory_maps"]
+        assert saved_child["structure"]["interconnects"]["bus"]["memory_map"] == "map"
+        assert "subordinates" not in saved_child["structure"]["interconnects"]["bus"]
+        reloaded = YamlFrontend().parse_files([built]).modules[0]
+        saved_map = reloaded.components[0].module.memory_maps["map"]
+        assert saved_map.map[4096].ref_iface.instance.name == "renamed_memory"
+        assert child_path.read_text() == child
+
+    interfaces = [i.definition for module in top.hierarchy() for i in module.interfaces]
+    restored = (
+        KpmFrontend(modules=top.hierarchy(), interfaces=interfaces)
+        .parse_str([item.content for item in backend.serialize(dataflow)])
+        .modules[-1]
+        .components[0]
+        .module
+    )
+    memory_map = restored.memory_maps["map"]
+    assert restored.interconnects[0].memory_map is memory_map
+    assert memory_map.map[4096].ref_iface.instance.name == "renamed_memory"
+    restored.update_interconnects_from_memory_maps()
+    assert len(restored.interconnects[0].subordinates) == 1
     nested = top.components[0].module
-    for module in (standalone, nested):
+    for module in (standalone, nested, restored):
         subordinates = list(module.interconnects[0].subordinates.values())
         assert len(subordinates) == 1
         assert subordinates[0].address.elaborate() == 4096
         assert subordinates[0].size.elaborate() == 4096
+        for _ in range(2):
+            saved = ModuleDescriptionBackend().represent(module).description
+            assert saved.structure.interconnects["bus"].subordinates == {}
+            module = YamlFrontend().parse_str([saved.to_yaml()]).modules[0]
+            assert len(module.interconnects[0].subordinates) == 1
+
+
+@pytest.mark.parametrize("use_template", [False, True])
+def test_memory_map_example_survives_gui_save(tmp_path, use_template):
+    get_config().update_repo(
+        {"my_repo": FileReferenceHandler(Path("examples/memory_map/my_repo").resolve())}
+    )
+    original = YamlFrontend().parse_files([Path("examples/memory_map/project.yaml")]).modules[0]
+    top = (
+        Module(
+            id=Identifier("wrapper"),
+            implementation=Implementation.GENERATED,
+            components=[ModuleInstance(name="soc", module=original)],
+        )
+        if use_template
+        else original
+    )
+    output = KpmBackend(depth=-1).represent(top)
+    if use_template:
+        # The GUI relies on the specification for unchanged nested graphs.
+        output.dataflow["graphs"] = output.dataflow["graphs"][:1]
+        for node in output.dataflow["graphs"][0]["nodes"]:
+            node.pop("subgraph", None)
+    for graph in output.dataflow["graphs"]:
+        for node in graph["nodes"]:
+            if node.get("instanceName") == "wb_ram_data":
+                node["instanceName"] = "renamed_ram"
+    pipeline = BuildPipeline.kpm_yaml_pipeline()
+    pipeline.prepare_str([json.dumps(output.specification)], json.dumps(output.dataflow))
+    pipeline.process()
+    pipeline.build(OutputDir(tmp_path, tmp_path))
+    name = "wrapper" if use_template else "simple_soc"
+    saved_path = tmp_path / f"vendor_libdefault_{name}_0.1.yaml"
+    saved = yaml.safe_load(saved_path.read_text())["structure"]
+    if use_template:
+        # The unchanged nested module stays a reference to its source file.
+        assert "module" not in saved["ips"]["soc"]
+        assert Path(saved["ips"]["soc"]["file"]).name == "project.yaml"
+    else:
+        assert "test1" in saved["memory_maps"]
+        interconnect = saved["interconnects"]["wishbone_interconnect"]
+        assert interconnect["memory_map"] == "test1"
+        assert "subordinates" not in interconnect
+    restored = YamlFrontend().parse_files([saved_path]).modules[0]
+    if use_template:
+        restored = restored.components[0].module
+    memory_map = restored.memory_maps["test1"]
+    assert {
+        address: entry.ref_iface.instance.name for address, entry in memory_map.map.items()
+    } == {
+        0: "wb_ram_instr",
+        268435456: "wb_ram_data" if use_template else "renamed_ram",
+        536870912: "wb_ram_data_additional",
+        4026531840: "wb_uart",
+    }
+    assert {
+        params.address.elaborate(): params.size.elaborate()
+        for params in restored.interconnects[0].subordinates.values()
+    } == {
+        params.address.elaborate(): params.size.elaborate()
+        for params in original.interconnects[0].subordinates.values()
+    }
 
 
 def test_inline_positions_resolve_against_containing_file(tmp_path):

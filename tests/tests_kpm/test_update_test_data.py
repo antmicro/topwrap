@@ -49,6 +49,20 @@ def test_dataflow_ignores_generated_ids_and_entity_order():
     assert _normalize_dataflow(first) == _normalize_dataflow(second)
 
 
+def test_dataflow_normalizes_node_references_in_metadata():
+    first, second = _dataflow(), _dataflow()
+    for flow in (first, second):
+        graph = flow["graphs"][0]
+        source = graph["nodes"][0]["id"]
+        graph["additionalData"] = {"externals": {source: "clk"}}
+    assert _normalize_dataflow(first) == _normalize_dataflow(second)
+
+    graph = second["graphs"][0]
+    other = graph["nodes"][2]["id"]
+    graph["additionalData"]["externals"] = {other: "clk"}
+    assert _normalize_dataflow(first) != _normalize_dataflow(second)
+
+
 def test_dataflow_detects_rewired_connection():
     original = _dataflow()
     changed = deepcopy(original)

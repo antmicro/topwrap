@@ -486,6 +486,10 @@
       ],
       "layer": "Modules",
       "name": "c_mod_1 v0.1 (vendor/libdefault)",
+      "pill": {
+        "color": "#cccccc",
+        "text": "External"
+      },
       "properties": [
         {
           "default": "32",
@@ -530,7 +534,11 @@
         }
       ],
       "layer": "Modules",
-      "name": "c_mod_2 v0.1 (vendor/libdefault)"
+      "name": "c_mod_2 v0.1 (vendor/libdefault)",
+      "pill": {
+        "color": "#cccccc",
+        "text": "External"
+      }
     },
     {
       "abstract": false,
@@ -580,7 +588,11 @@
         }
       ],
       "layer": "Modules",
-      "name": "c_mod_3 v0.1 (vendor/libdefault)"
+      "name": "c_mod_3 v0.1 (vendor/libdefault)",
+      "pill": {
+        "color": "#cccccc",
+        "text": "External"
+      }
     },
     {
       "abstract": false,
@@ -610,7 +622,11 @@
         }
       ],
       "layer": "Modules",
-      "name": "complex_sub v0.1 (vendor/libdefault)"
+      "name": "complex_sub v0.1 (vendor/libdefault)",
+      "pill": {
+        "color": "#a3d9a5",
+        "text": "Generated"
+      }
     },
     {
       "abstract": false,
@@ -646,7 +662,11 @@
         }
       ],
       "layer": "Modules",
-      "name": "counter v0.1 (vendor/libdefault)"
+      "name": "counter v0.1 (vendor/libdefault)",
+      "pill": {
+        "color": "#a3d9a5",
+        "text": "Generated"
+      }
     },
     {
       "abstract": false,
@@ -690,7 +710,11 @@
         }
       ],
       "layer": "Modules",
-      "name": "s1_mod_1 v0.1 (vendor/libdefault)"
+      "name": "s1_mod_1 v0.1 (vendor/libdefault)",
+      "pill": {
+        "color": "#cccccc",
+        "text": "External"
+      }
     },
     {
       "abstract": false,
@@ -728,7 +752,11 @@
         }
       ],
       "layer": "Modules",
-      "name": "s1_mod_2 v0.1 (vendor/libdefault)"
+      "name": "s1_mod_2 v0.1 (vendor/libdefault)",
+      "pill": {
+        "color": "#cccccc",
+        "text": "External"
+      }
     },
     {
       "abstract": false,
@@ -767,6 +795,10 @@
       ],
       "layer": "Modules",
       "name": "s1_mod_3 v0.1 (vendor/libdefault)",
+      "pill": {
+        "color": "#cccccc",
+        "text": "External"
+      },
       "properties": [
         {
           "default": "18",
@@ -823,7 +855,11 @@
         }
       ],
       "layer": "Modules",
-      "name": "s2_mod_1 v0.1 (vendor/libdefault)"
+      "name": "s2_mod_1 v0.1 (vendor/libdefault)",
+      "pill": {
+        "color": "#cccccc",
+        "text": "External"
+      }
     },
     {
       "abstract": false,
@@ -867,7 +903,11 @@
         }
       ],
       "layer": "Modules",
-      "name": "s2_mod_2 v0.1 (vendor/libdefault)"
+      "name": "s2_mod_2 v0.1 (vendor/libdefault)",
+      "pill": {
+        "color": "#cccccc",
+        "text": "External"
+      }
     },
     {
       "abstract": false,
@@ -909,7 +949,11 @@
         }
       ],
       "layer": "Modules",
-      "name": "sub_1 v0.1 (vendor/libdefault)"
+      "name": "sub_1 v0.1 (vendor/libdefault)",
+      "pill": {
+        "color": "#a3d9a5",
+        "text": "Generated"
+      }
     },
     {
       "abstract": false,
@@ -945,7 +989,11 @@
         }
       ],
       "layer": "Modules",
-      "name": "sub_2 v0.1 (vendor/libdefault)"
+      "name": "sub_2 v0.1 (vendor/libdefault)",
+      "pill": {
+        "color": "#a3d9a5",
+        "text": "Generated"
+      }
     },
     {
       "abstract": false,
@@ -981,7 +1029,11 @@
         }
       ],
       "layer": "Modules",
-      "name": "top v0.1 (vendor/libdefault)"
+      "name": "top v0.1 (vendor/libdefault)",
+      "pill": {
+        "color": "#a3d9a5",
+        "text": "Generated"
+      }
     }
   ]
 }

@@ -46,11 +46,14 @@ class FrontendParseOutput:
     :ivar interfaces: Interface definitions parsed from the input sources.
     :ivar positions: Mapping from module identifiers to the positions of
           elements in their corresponding KPM graphs.
+    :ivar edited_modules: Nested modules whose structure was edited in the GUI
+          and no longer matches their source file.
     """
 
     modules: list[Module] = field(default_factory=list)
     interfaces: list[InterfaceDefinition] = field(default_factory=list)
     positions: dict[Identifier, Positions] = field(default_factory=dict)
+    edited_modules: list[Module] = field(default_factory=list)
 
 
 class FrontendParseException(TranslationError):

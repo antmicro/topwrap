@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import uuid
+from dataclasses import asdict
 from itertools import chain
 from typing import Any, Optional, Union, cast
 
@@ -32,6 +33,7 @@ from topwrap.backend.kpm.common import (
     elab_val_to_kpm_val,
     kpm_dir_from,
 )
+from topwrap.backend.yaml.backend import ModuleDescriptionBackend
 from topwrap.common_serdes import MarshmallowDataclassExtensions, ext_field
 from topwrap.interconnects.types import INTERCONNECT_NAMES
 from topwrap.kpm_common import SPECIFICATION_VERSION
@@ -41,6 +43,7 @@ from topwrap.model.connections import (
     InterfaceConnection,
     Port,
     PortConnection,
+    ReferencedPort,
     ResetPolarity,
 )
 from topwrap.model.interconnect import Interconnect, InterconnectParams
@@ -137,13 +140,20 @@ class KpmDataflowBackend:
         namespace = uuid.UUID(graph["id"])
         ids: dict[str, str] = {}
 
+        def stable(obj: str) -> str:
+            if obj in graph_ids:
+                return obj
+            return ids.setdefault(obj, str(uuid.uuid5(namespace, str(len(ids)))))
+
         def walk(obj: Any, key: Optional[str] = None) -> Any:
             if isinstance(obj, dict):
-                return {k: walk(v, k) for k, v in obj.items()}
+                # Externals are keyed by node ID.
+                rename = stable if key == "externals" else (lambda k: k)
+                return {rename(k): walk(v, k) for k, v in obj.items()}
             if isinstance(obj, list):
                 return [walk(v, key) for v in obj]
-            if key in _ID_KEYS and obj not in graph_ids:
-                return ids.setdefault(obj, str(uuid.uuid5(namespace, str(len(ids)))))
+            if key in _ID_KEYS:
+                return stable(obj)
             return obj
 
         return walk(graph)
@@ -164,7 +174,14 @@ class KpmDataflowBackend:
         for graph in self._subgraphs.values():
             graph_json = graph.to_json(as_str=False)
             if isinstance(graph_json, dict):
-                templates.append(self._stable_ids(cast(JsonType, graph_json)))
+                graph_json = self._stable_ids(cast(JsonType, graph_json))
+                # A loaded instance must have an ID distinct from its specification template.
+                # Otherwise the GUI can replace its contents with a fresh template instance.
+                graph_json["id"] = self._subgraph_uuid("template:" + graph.id)
+                for node in graph_json.get("nodes", []):
+                    if (subgraph := node.get("subgraph")) is not None:
+                        node["subgraph"] = self._subgraph_uuid("template:" + subgraph)
+                templates.append(graph_json)
         return sorted(templates, key=_graph_sort_key)
 
     def apply_subgraphs_to_spec(self, spec: JsonType) -> JsonType:
@@ -179,7 +196,7 @@ class KpmDataflowBackend:
                 continue
             node_key = Identifier(**add["full_module_id"]).combined()
             if node_key in subgraph_ids:
-                node["subgraphId"] = subgraph_ids[node_key]
+                node["subgraphId"] = self._subgraph_uuid("template:" + subgraph_ids[node_key])
         return spec
 
     def represent_module(self, design: Module, *, depth: int = 0) -> DataflowGraph:
@@ -206,6 +223,18 @@ class KpmDataflowBackend:
     def _represent_module(
         self, design: Module, graph: DataflowGraph, depth: int = 0
     ) -> DataflowGraph:
+        data = {}
+        if any(
+            isinstance(endpoint, ReferencedPort) and endpoint.select.ops
+            for connection in design.connections
+            for endpoint in (connection.source, connection.target)
+        ):
+            data["has_selected_connections"] = True
+        if design.implementation is Implementation.EXTERNAL:
+            data["implementation"] = design.implementation.value
+            # The structure of existing HDL is shown, but cannot be edited.
+            graph.readonly = True
+        graph.additional_data = data or None
         if design.id in self._positions:
             positions = self._positions[design.id]
         else:
@@ -235,7 +264,34 @@ class KpmDataflowBackend:
         for domain in design.reset_domains:
             self.add_reset_domain(graph, domain, ref, positions)
 
+        self._represent_memory_maps(design, graph)
+
         return graph
+
+    def _represent_memory_maps(self, design: Module, graph: DataflowGraph):
+        if design.memory_maps:
+            nodes = {node.instance_name: node for node in graph._nodes.values()}
+            backend = ModuleDescriptionBackend()
+            for name, memory_map in design.memory_maps.items():
+                for instance, entries in backend._represent_memory_map(memory_map).items():
+                    assert isinstance(entries, dict)
+                    node = nodes[instance]
+                    if node.additional_data is None:
+                        node.additional_data = {}
+                    node.additional_data.setdefault("memory_maps", {})[name] = {
+                        iface: entry.to_dict() for iface, entry in entries.items()
+                    }
+            if graph.additional_data is None:
+                graph.additional_data = {}
+            # Keep map declarations on the graph, and entries on the nodes they
+            # describe. Cloning and renaming nodes then needs no ID remapping.
+            graph.additional_data["memory_maps"] = {name: {} for name in design.memory_maps}
+            for interconnect in design.interconnects:
+                if interconnect.memory_map is not None:
+                    node = nodes[interconnect.name]
+                    if node.additional_data is None:
+                        node.additional_data = {}
+                    node.additional_data["memory_map"] = interconnect.memory_map.name
 
     def add_id_node(self, graph: DataflowGraph, id: Identifier, pos: Positions):
         node = graph.create_node(
@@ -256,9 +312,7 @@ class KpmDataflowBackend:
         node_name = self._nodeids.get(comp.module.id.combined())
         module_key = comp.module.id.combined()
 
-        use_subgraph = (
-            depth != 0 and comp.module.implementation is Implementation.GENERATED
-        ) or node_name is None
+        use_subgraph = (depth != 0 and comp.module.has_structure) or node_name is None
 
         if use_subgraph:
             subg = self._subgraphs.get(comp.module)
@@ -290,6 +344,10 @@ class KpmDataflowBackend:
                 instance_name=comp.name,
                 interfaces=[],
             )
+
+        if comp.generator is not None:
+            # Generator options can contain YAML values that JSON cannot represent.
+            node.additional_data = {"generator": yaml.safe_dump(asdict(comp.generator))}
 
         node_pos = pos.components.get(comp.name)
         if node_pos:
@@ -349,6 +407,9 @@ class KpmDataflowBackend:
         exposed.external_name = io.name
 
         node = graph.create_node(name=node.name, instance_name=io.name, interfaces=ifaces)
+        if graph.additional_data is None:
+            graph.additional_data = {}
+        graph.additional_data.setdefault("externals", {})[node.id] = io.name
 
         node_pos = pos.externals.get(io.name)
         if node_pos:
@@ -479,7 +540,7 @@ class KpmDataflowBackend:
                 self._connect(graph, node.interfaces[i], ref[(pin.instance, id(pin.io))])
 
         for prop, cons in ((mprop, intr.managers), (sprop, intr.subordinates)):
-            if len(cons) > 0:
+            if cons:
                 node.set_number_of_dynamic_interfaces(prop.interfacename, len(cons))
             for i, intf in enumerate(cons):
                 refi = intf.resolve()

@@ -102,6 +102,8 @@ class FileReferenceHandler(ResourceReferenceHandler):
 
     def to_str(self) -> str:
         save_path = self.meta.get(PathContext.CONTEXT_SAVE.value, Path())
+        if save_path is None:
+            return str(self.to_path().resolve())
         if not isinstance(save_path, Path):
             raise UnreachableError
         rel_path = str(path_relative_to(self.to_path().resolve(), save_path.parent.resolve()))

@@ -68,6 +68,33 @@ endmodule
             assert all(not module.has_structure for module in parsed.modules)
         assert all(module.implementation.value == "external" for module in top.hierarchy())
 
+    def test_yaml_structure_and_positions_are_preserved(self, tmp_path: Path):
+        source = tmp_path / "module.yaml"
+        source.write_text("""
+id: example.org:demo:top:1.0
+implementation: external
+positions: positions.yaml
+structure:
+  ips:
+    u:
+      module:
+        id: example.org:demo:leaf:1.0
+        implementation: external
+""")
+        (tmp_path / "positions.yaml").write_text("""
+modules:
+  - id: example.org:demo:top:1.0
+    components: [{name: u, position: [12, 34]}]
+""")
+        direct = YamlFrontend().parse_files([source])
+        automatic = AutomaticFrontend().parse_files([source])
+        top = automatic.modules[0]
+
+        assert automatic.positions == direct.positions
+        assert automatic.positions[top.id].components["u"] == (12, 34)
+        assert top.implementation == direct.modules[0].implementation
+        assert top.components[0].module.id.name == "leaf"
+
     def test_automatic_frontend(
         self,
         kpm_sources: list[Path],

@@ -524,6 +524,10 @@
       ],
       "layer": "Modules",
       "name": "axi_axil_adapter v0.1 (vendor/libdefault)",
+      "pill": {
+        "color": "#cccccc",
+        "text": "External"
+      },
       "properties": [
         {
           "default": "32",
@@ -605,7 +609,11 @@
         }
       ],
       "layer": "Modules",
-      "name": "litex_pwm v0.1 (vendor/libdefault)"
+      "name": "litex_pwm v0.1 (vendor/libdefault)",
+      "pill": {
+        "color": "#cccccc",
+        "text": "External"
+      }
     },
     {
       "abstract": false,
@@ -661,7 +669,11 @@
         }
       ],
       "layer": "Modules",
-      "name": "ps7 v0.1 (vendor/libdefault)"
+      "name": "ps7 v0.1 (vendor/libdefault)",
+      "pill": {
+        "color": "#cccccc",
+        "text": "External"
+      }
     },
     {
       "abstract": false,
@@ -685,7 +697,11 @@
         }
       ],
       "layer": "Modules",
-      "name": "top v0.1 (vendor/libdefault)"
+      "name": "top v0.1 (vendor/libdefault)",
+      "pill": {
+        "color": "#a3d9a5",
+        "text": "Generated"
+      }
     }
   ]
 }

@@ -1,10 +1,13 @@
 # Copyright (c) 2025-2026 Antmicro <www.antmicro.com>
 # SPDX-License-Identifier: Apache-2.0
 
+import json
 import re
+from datetime import date
 from itertools import product
 from pathlib import Path
 from typing import Callable, Optional, Union
+from uuid import uuid4
 
 import marshmallow
 import pytest
@@ -12,6 +15,7 @@ import yaml
 from simpleeval import simple_eval
 
 from examples.ir_examples.modules import ALL_MODULES, lfsr_gen
+from topwrap.backend.kpm.backend import KpmBackend
 from topwrap.backend.kpm.common import Positions
 from topwrap.backend.sv.backend import SystemVerilogBackend
 from topwrap.backend.yaml.backend import ModuleDescriptionBackend
@@ -20,6 +24,7 @@ from topwrap.backend.yaml.common.module_schema import (
     param_to_ir_param,
 )
 from topwrap.backend.yaml.common.types import ComplexParameter
+from topwrap.frontend.kpm.frontend import KpmFrontend
 from topwrap.frontend.yaml.frontend import YamlFrontend
 from topwrap.frontend.yaml.interface import InterfaceDefinitionDescriptionFrontend
 from topwrap.frontend.yaml.module import (
@@ -31,7 +36,7 @@ from topwrap.interconnects.wishbone_rr import WishboneRRParams
 from topwrap.model.connections import PortDirection, ReferencedPort
 from topwrap.model.hdl_types import Bit, Bits, BitStruct, Dimensions, LogicArray
 from topwrap.model.interface import InterfaceDefinition, InterfaceMode, InterfaceSignalConfiguration
-from topwrap.model.misc import ElaboratableValue, Identifier
+from topwrap.model.misc import ElaboratableValue, FileReference, Identifier, Parameter
 from topwrap.model.module import Implementation, Module
 from topwrap.plugin.base import IPGeneratorNotFoundException, IPGeneratorOptionsException
 from topwrap.repo.user_repo import InterfaceDefinitionResource
@@ -67,22 +72,6 @@ def _mkconn(
 
 
 class TestStructuredModuleFrontend:
-    def test_external_files_with_same_id_are_rejected(self, tmp_path: Path):
-        for name in ("a", "b"):
-            (tmp_path / f"{name}.yaml").write_text(
-                f"id: example.org:test:shared:1.0\nimplementation: external\n"
-                f"signals: {{in: [{name}]}}\n"
-            )
-        (tmp_path / "top.yaml").write_text("""
-id: example.org:test:top:1.0
-structure:
-  ips:
-    a: {file: a.yaml}
-    b: {file: b.yaml}
-""")
-        with pytest.raises(ModuleDescriptionFrontendException, match="named 'shared'"):
-            ModuleDescriptionFrontend().parse_file(tmp_path / "top.yaml")
-
     @pytest.mark.parametrize("from_file", [False, True])
     def test_supplied_interfaces_resolve_in_nested_modules(self, tmp_path, from_file):
         definition = InterfaceDefinition(id=Identifier.parse_vlnv("example.org:review:bus:1.0"))
@@ -248,6 +237,13 @@ structure:
         assert des.components.find_by_name_or_error("gen1").module is lfsr_gen
         assert calls == [("gen1", {"seed": 1}, Path())]
 
+        saved = ModuleDescriptionBackend().represent(des).description
+        assert saved.structure.ips["gen1"].generate.provider == "lfsr"
+        assert saved.structure.ips["gen1"].generate.options == {"seed": 1}
+        calls.clear()
+        ModuleDescriptionFrontend(ip_generators=gens).parse_str(saved.to_yaml())
+        assert calls == [("gen1", {"seed": 1}, Path())]
+
         with pytest.raises(IPGeneratorNotFoundException, match="generator 'lfsr'"):
             ModuleDescriptionFrontend().parse_str(design)
 
@@ -258,6 +254,69 @@ structure:
             IPGeneratorOptionsException, match="IP 'gen1' .provider 'lfsr'.: bad seed"
         ):
             ModuleDescriptionFrontend(ip_generators={"lfsr": bad_options}).parse_str(design)
+
+    @pytest.mark.parametrize("external", [False, True])
+    def test_generator_recipes_survive_yaml_and_gui(self, tmp_path: Path, external: bool):
+        worker = Module(
+            id=Identifier(name="worker"),
+            refs=[FileReference(tmp_path / "worker.yaml")],
+            parameters=[Parameter(name="WIDTH", default_value=ElaboratableValue(8))],
+        )
+        calls = []
+
+        def generate(name, options, base):
+            calls.append((name, dict(options)))
+            options.clear()
+            return worker
+
+        document = yaml.safe_load("""
+id: {name: top}
+structure:
+  ips:
+    a:
+      generate: {provider: worker, options: {seed: 1, build_date: 2026-11-18}}
+      parameters: {WIDTH: 16}
+    b:
+      generate: {provider: worker, options: {seed: 2}}
+      parameters: {WIDTH: 32}
+""")
+        if external:
+            document["implementation"] = "external"
+        generators = {"worker": generate}
+        module = ModuleDescriptionFrontend(ip_generators=generators).parse_str(
+            yaml.safe_dump(document)
+        )
+        assert module.components[0].module is module.components[1].module
+
+        kpm = KpmBackend(depth=-1).represent(module)
+        for graph in kpm.dataflow["graphs"]:
+            for node in graph["nodes"]:
+                # Instantiating a graph template gives its nodes new IDs.
+                node["id"] = str(uuid4())
+                if node.get("instanceName") == "a":
+                    node["instanceName"] = "renamed"
+        gui = (
+            KpmFrontend()
+            .parse_str([json.dumps(kpm.specification), json.dumps(kpm.dataflow)])
+            .modules[-1]
+        )
+
+        for restored, first_name in ((module, "a"), (gui, "renamed")):
+            saved = ModuleDescriptionBackend().represent(restored).description
+            first_options = {"seed": 1, "build_date": date(2026, 11, 18)}
+            assert saved.structure.ips[first_name].generate.options == first_options
+            assert saved.structure.ips["b"].generate.options == {"seed": 2}
+            calls.clear()
+            reparsed = ModuleDescriptionFrontend(ip_generators=generators).parse_str(
+                saved.to_yaml()
+            )
+            assert reparsed.implementation is module.implementation
+            assert len(calls) == 2
+            assert dict(calls) == {first_name: first_options, "b": {"seed": 2}}
+            assert {
+                component.name: component.parameters[worker.parameters[0]._id].elaborate()
+                for component in reparsed.components
+            } == {first_name: 16, "b": 32}
 
     @pytest.mark.parametrize("inline", [False, True])
     def test_generator_in_nested_module(self, tmp_path: Path, inline: bool):
@@ -378,6 +437,45 @@ structure:
         with pytest.raises(ModuleDescriptionFrontendException, match="named 'top'"):
             ModuleDescriptionFrontend().parse_file(top_path)
 
+    def test_design_file_survives_kpm(self, tmp_path: Path):
+        sub = Path("examples/ir_examples/simple/design.yaml").resolve()
+        lfsr = Path("examples/ir_examples/simple/ips/lfsr_gen.yaml").resolve()
+        top_path = tmp_path / "top.yaml"
+        top_path.write_text(
+            f"""
+id:
+  name: top
+structure:
+  ips:
+    a:
+      file: {sub}
+    b:
+      file: {sub}
+    glue:
+      module:
+        id:
+          name: glue
+        structure:
+          ips:
+            gen:
+              file: {lfsr}
+"""
+        )
+        top = ModuleDescriptionFrontend().parse_file(top_path)
+
+        kpm = KpmBackend(depth=-1).represent(top)
+        [*_, back] = (
+            KpmFrontend()
+            .parse_str([json.dumps(kpm.specification), json.dumps(kpm.dataflow)])
+            .modules
+        )
+        out = ModuleDescriptionBackend().represent(back).description
+
+        assert {
+            n: ip.path.resolve() for n, ip in out.structure.ips.items() if ip.file is not None
+        } == {"a": sub, "b": sub}
+        assert out.structure.ips["glue"].module is not None
+
     def test_design_files_with_same_name(self, tmp_path: Path):
         lfsr = Path("examples/ir_examples/simple/ips/lfsr_gen.yaml").resolve()
         for sub in ("x", "y"):
@@ -404,6 +502,22 @@ structure:
         )
         with pytest.raises(ModuleDescriptionFrontendException, match="named 'dup'"):
             ModuleDescriptionFrontend().parse_file(top_path)
+
+    def test_external_files_with_same_id_are_rejected(self, tmp_path: Path):
+        for name in ("a", "b"):
+            (tmp_path / f"{name}.yaml").write_text(
+                f"id: example.org:test:shared:1.0\nimplementation: external\n"
+                f"signals: {{in: [{name}]}}\n"
+            )
+        (tmp_path / "top.yaml").write_text("""
+id: example.org:test:top:1.0
+structure:
+  ips:
+    a: {file: a.yaml}
+    b: {file: b.yaml}
+""")
+        with pytest.raises(ModuleDescriptionFrontendException, match="named 'shared'"):
+            ModuleDescriptionFrontend().parse_file(tmp_path / "top.yaml")
 
     def test_design_file_positions(self, tmp_path: Path):
         lfsr = Path("examples/ir_examples/simple/ips/lfsr_gen.yaml").resolve()

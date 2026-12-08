@@ -12,7 +12,13 @@ from typing_extensions import override
 from topwrap.backend.backend import Backend, BackendOutputInfo, BackendParseException
 from topwrap.backend.generator import GeneratorNotImplementedError, reserve_module_name
 from topwrap.backend.sv.generators import verilog_generators_map
-from topwrap.model.connections import ConstantConnection, InterfaceConnection, Port, PortConnection
+from topwrap.model.connections import (
+    ConstantConnection,
+    InterfaceConnection,
+    Port,
+    PortConnection,
+    ReferencedPort,
+)
 from topwrap.model.hdl_types import LogicArray, LogicBitSelect
 from topwrap.model.interface import Interface, InterfaceDefinition, InterfaceMode, InterfaceSignal
 from topwrap.model.misc import ObjectId, Parameter
@@ -301,6 +307,15 @@ class IPXACTBackend(Backend[IPXACTOutput]):
         xact_connections = []
         xact_interfaces = []
         for conn in des.connections:
+            if isinstance(conn, PortConnection) and conn.invert:
+                raise BackendParseException("IP-XACT export does not support inverted connections")
+            if any(
+                isinstance(endpoint, ReferencedPort) and endpoint.select.ops
+                for endpoint in (conn.source, conn.target)
+            ):
+                raise BackendParseException(
+                    "IP-XACT export does not support selected port connections"
+                )
             if isinstance(conn, InterfaceConnection):
                 xact_interface = ipxact.interconnection()
                 target_name = conn.target.io.name

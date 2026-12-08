@@ -15,6 +15,11 @@ It is the backend used by `topwrap generate`, see [Generating Verilog top files]
 
 KpmBackend class is used to generate Pipeline Manager specification and dataflow files.
 It is mainly used to export a design to the GUI.
+Specifications describe module IO and parameters. Dataflows preserve memory maps and generator recipes.
+Clock/reset domains remain local to each graph.
+
+Selected connections are shown as whole-port connections.
+Importing these graphs raises an error. Use module YAML to retain the selections.
 
 ## YAML backends
 
@@ -30,6 +35,9 @@ For interconnects it reuses the SystemVerilog generators, as different HDL backe
 
 This is the backend used by `topwrap generate --ipxact`, see [Generating IPXACT 2022 files](../getting_started.md#generating-ipxact-2022-files).
 For details on the IP-XACT format and the Topwrap to IP-XACT conversion, see the [IP-XACT format](ipxact-design.md) document.
+
+Port inversions and selected port connections are not supported by this backend.
+Export raises an error rather than dropping these operations.
 
 ### UNSPECIFIED interface type
 

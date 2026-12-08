@@ -4,7 +4,7 @@
 import logging
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable, Iterator, Optional, Union
+from typing import Iterable, Iterator, Mapping, Optional, Union
 
 import yaml
 from typing_extensions import Any, override
@@ -15,6 +15,7 @@ from topwrap.backend.yaml.common.module_schema import (
     ModuleClock,
     ModuleComplexSignal,
     ModuleDescription,
+    ModuleGenerator,
     ModuleInstanceDescription,
     ModuleInterface,
     ModuleInterfacePorts,
@@ -88,10 +89,24 @@ class ModuleDescriptionBackendException(BackendParseException):
 
 
 class ModuleDescriptionBackend(Backend[ModuleDescriptionOutput]):
-    def __init__(self, *, include_structure: bool = True, positions_file: Optional[Path] = None):
+    def __init__(
+        self,
+        *,
+        include_structure: bool = True,
+        positions_file: Optional[Path] = None,
+        module_files: Mapping[Module, Path] = {},
+        inline_modules: Iterable[Module] = (),
+    ):
+        """
+        :param module_files: Files that nested modules are written to, overriding
+            their source references.
+        :param inline_modules: Nested modules to inline despite their source references.
+        """
         super().__init__()
         self.include_structure = include_structure
         self._positions_file = positions_file
+        self._module_files = dict(module_files)
+        self._inline_modules = set(inline_modules)
 
     @override
     def represent(self, module: Module) -> ModuleDescriptionOutput:
@@ -108,10 +123,14 @@ class ModuleDescriptionBackend(Backend[ModuleDescriptionOutput]):
         self, module: Module, positions_file: Optional[Path] = None
     ) -> ModuleDescription:
         plain_ports = {port._id for port in module.non_intf_ports()}
+        plain_ports.update(clock.clock._id for clock in module.clocks)
+        plain_ports.update(reset.reset._id for reset in module.resets)
         needed_ports = [
             port
             for port in module.ports
-            if port._id in plain_ports or not self._is_trivial_type(port.type)
+            if port._id in plain_ports
+            or port.default_value is not None
+            or not self._is_trivial_type(port.type)
         ]
 
         ports = self._represent_ports(needed_ports)
@@ -160,6 +179,7 @@ class ModuleDescriptionBackend(Backend[ModuleDescriptionOutput]):
             return ModuleComplexSignal(
                 name=name,
                 type=type_name,
+                default=default.value if default is not None else None,
             )
         if isinstance(type, Bit):
             if slice:
@@ -261,7 +281,7 @@ class ModuleDescriptionBackend(Backend[ModuleDescriptionOutput]):
 
         for param in params:
             if param.default_value:
-                out[param.name] = param.default_value.value
+                out[param.name] = param.default_value.raw
             else:
                 out[param.name] = None
 
@@ -356,23 +376,32 @@ class ModuleDescriptionBackend(Backend[ModuleDescriptionOutput]):
         source = None
         core = None
         inline = None
-        for name, repo in get_config().loaded_repos.items():
-            for resource in repo.get_resources(Core):
-                if resource.top is comp.module:
-                    source = RepoReferenceHandler(resource.name, [name])
-                    break
-        if source is None:
-            file = comp.module.refs[0].file if comp.module.refs else None
-            if file is not None and file.suffix in (".yaml", ".yml"):
-                core = library_core_of(file)
-                if core is None:
-                    source = FileReferenceHandler(file)
-            else:
+        if comp.generator is None:
+            if (path := self._module_files.get(comp.module)) is not None:
+                source = FileReferenceHandler(path)
+            elif comp.module in self._inline_modules:
                 inline = self._represent_module(comp.module)
+            else:
+                for name, repo in get_config().loaded_repos.items():
+                    for resource in repo.get_resources(Core):
+                        if resource.top is comp.module:
+                            source = RepoReferenceHandler(resource.name, [name])
+                            break
+                if source is None:
+                    file = comp.module.refs[0].file if comp.module.refs else None
+                    if file is not None and file.suffix in (".yaml", ".yml"):
+                        core = library_core_of(file)
+                        if core is None:
+                            source = FileReferenceHandler(file)
+                    else:
+                        inline = self._represent_module(comp.module)
         return ModuleInstanceDescription(
             file=source,
             core=core,
             module=inline,
+            generate=ModuleGenerator(comp.generator.provider, comp.generator.options)
+            if comp.generator is not None
+            else None,
             parameters=parameters,
             clocks={
                 clock.resolve().name: domain.name if domain else None
@@ -481,10 +510,10 @@ class ModuleDescriptionBackend(Backend[ModuleDescriptionOutput]):
 
             instance_name = module.id.name if i_sub.instance is None else i_sub.instance.name
 
-            if intr.memory_map:
-                for entry in intr.memory_map.map.values():
-                    if i_sub == entry.ref_iface:
-                        continue
+            if intr.memory_map and any(
+                i_sub == entry.ref_iface for entry in intr.memory_map.map.values()
+            ):
+                continue
 
             if instance_name not in subordinates:
                 subordinates[instance_name] = {}

@@ -70,6 +70,17 @@ def _json_serialized(data: JsonType) -> JsonType:
     return json.loads(json.dumps(data))
 
 
+def _normalize_dataflow_metadata(
+    metadata: dict[str, Any], identifiers: Mapping[str, str]
+) -> dict[str, Any]:
+    def normalize_node_keys(mapping: Mapping[str, Any]) -> dict[str, Any]:
+        return {identifiers.get(node_id, node_id): value for node_id, value in mapping.items()}
+
+    if "externals" in metadata:
+        metadata["externals"] = normalize_node_keys(metadata["externals"])
+    return metadata
+
+
 def _normalize_dataflow(data: Any) -> Any:
     """Replace generated identifiers with semantic paths, preserving references."""
     identifiers = {}
@@ -155,7 +166,11 @@ def _normalize_dataflow(data: Any) -> Any:
                 normalized["from"], normalized["to"] = sorted(
                     (normalized["from"], normalized["to"])
                 )
-            return normalized
+            return (
+                _normalize_dataflow_metadata(normalized, identifiers)
+                if field == "additionalData"
+                else normalized
+            )
         if isinstance(value, list):
             items = [normalize(item, field) for item in value]
             return (

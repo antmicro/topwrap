@@ -39,6 +39,8 @@ Separating frontends and backends lets each support new formats independently.
 `Module` represents both an existing HDL module and a module assembled by Topwrap.
 Its public declarations are ports, interfaces, parameters, clocks and resets. Its internal topology is stored directly in components (`ModuleInstance` objects), connections, interconnects, clock/reset domains and memory maps.
 
+`ModuleInstance.generator` optionally stores a `GeneratorInvocation` with its provider and options. The recipe belongs to the instance, even when instances share a module.
+
 `Module.implementation` uses `Implementation` from `topwrap.model.misc`:
 
 - `EXTERNAL` (the Python constructor default) represents existing HDL. Its internal topology can still be described, but HDL backends do not regenerate its body.

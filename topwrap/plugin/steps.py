@@ -4,9 +4,13 @@
 import itertools
 import json
 import logging
+import os
 from abc import ABC, abstractmethod
+from collections import Counter
+from dataclasses import replace
 from pathlib import Path
-from typing import Optional, cast
+from tempfile import NamedTemporaryFile
+from typing import Iterable, Optional, cast
 
 import yaml
 from typing_extensions import override
@@ -24,8 +28,9 @@ from topwrap.config import _resolve_library_uris
 from topwrap.frontend.kpm.frontend import KpmFrontend
 from topwrap.frontend.yaml.frontend import YamlFrontend
 from topwrap.fuse_helper import FuseSocBuilder
-from topwrap.library import fusesoc_core_of
+from topwrap.library import fusesoc_core_of, library_core_of
 from topwrap.model.config import ConfigDescription
+from topwrap.model.misc import Identifier
 from topwrap.model.module import Implementation, Module
 from topwrap.plugin.base import (
     BuildContext,
@@ -182,15 +187,28 @@ class KpmInputStage(InputStage):
     name: str = "KPM"
     target_subgraph: Optional[str] = None
 
-    def __init__(self, target_subgraph: Optional[str] = None):
+    def __init__(
+        self,
+        target_subgraph: Optional[str] = None,
+        modules: Iterable[Module] = (),
+        top: Optional[Module] = None,
+    ):
+        """
+        :param modules: Modules whose declarations the specification only represents,
+            e.g. the hierarchy of the design opened in the GUI.
+        :param top: The module the dataflow's entry graph was created from.
+        """
         super().__init__()
         self.target_subgraph = target_subgraph
+        self.modules = list(modules)
+        self.top = top
 
     @override
     def process_input(
         self, design_source: Optional[Source], sources: list[Source], ctx: BuildContext
     ):
-        frontend = KpmFrontend(ctx.all_modules, ctx.repo_interfaces)
+        frontend = KpmFrontend([*ctx.all_modules, *self.modules], ctx.repo_interfaces)
+        frontend.top = self.top
         if self.target_subgraph:
             frontend.set_target_subgraph(self.target_subgraph)
 
@@ -227,6 +245,7 @@ class KpmInputStage(InputStage):
         if design_source:
             ctx.top_module = frontend.get_top_module(output.modules)
         ctx.positions.update(output.positions)
+        ctx.edited_modules += output.edited_modules
 
 
 class InterfaceFlattenTransformation(Transformation):
@@ -426,14 +445,166 @@ class KpmDataflowOutputStage(OutputStage):
                 f.write(json.dumps(flow))
 
 
+class InPlaceSaveException(BuildException):
+    """Edited nested modules cannot be written back to their own files."""
+
+
+def _yaml_source(module: Module) -> Optional[Path]:
+    return next((ref.file for ref in module.refs if ref.file.suffix in (".yaml", ".yml")), None)
+
+
+def _changed_modules(top: Module, edited: list[Module]) -> list[Module]:
+    """Nested modules that are edited or contain an edited module, in hierarchy order."""
+    changed = dict[Module, bool]()
+
+    def visit(module: Module) -> bool:
+        if module not in changed:
+            changed[module] = False
+            children = [visit(comp.module) for comp in module.components]
+            changed[module] = module in edited or any(children)
+        return changed[module]
+
+    visit(top)
+    return [m for m in top.hierarchy() if changed.get(m) and m is not top]
+
+
+def _free_id(ident: Identifier, taken: set[Identifier]) -> Identifier:
+    """`ident`, or a `_N` suffixed variant of it, that is not in `taken`; claims it."""
+    new, suffix = ident, 0
+    while new in taken:
+        suffix += 1
+        new = replace(ident, name=f"{ident.name}_{suffix}")
+    taken.add(new)
+    return new
+
+
+def _rename_clashing(top: Module) -> None:
+    """Rename modules sharing an identifier with a different module, as GUI edits of
+    inline instances produce. Module identifiers in a design must be unique, and
+    modules stored in their own file keep theirs."""
+    modules = sorted(top.hierarchy(), key=lambda m: _yaml_source(m) is None)
+    counts = Counter(m.id for m in modules)
+    taken = {ident for ident, count in counts.items() if count == 1}
+    variants = dict[tuple[Identifier, str], Identifier]()
+    backend = ModuleDescriptionBackend()
+    for module in modules:
+        if counts[module.id] > 1:
+            key = (module.id, backend.represent(module).description.to_yaml())
+            if key not in variants:
+                variants[key] = _free_id(module.id, taken)
+            module.id = variants[key]
+
+
+def _header(path: Path) -> str:
+    """The leading comment lines of an existing file, e.g. a copyright notice."""
+    if not path.exists():
+        return ""
+    with open(path) as f:
+        lines = list(itertools.takewhile(lambda line: line.startswith("#"), f))
+    return "".join(lines) + ("\n" if lines else "")
+
+
+def _positions_file(source: Path, target: Path) -> Optional[Path]:
+    """The positions file `source` references, relative to `target`."""
+    positions = (yaml.safe_load(source.read_text()) or {}).get("positions")
+    if positions is None:
+        return None
+    return Path(os.path.relpath(source.parent / positions, target.parent))
+
+
+def _replace_file(path: Path, content: str) -> None:
+    """Atomically replace `path`, keeping the mode of an existing file."""
+    file = NamedTemporaryFile("w", dir=path.parent, delete=False)
+    temporary_path = Path(file.name)
+    try:
+        with file:
+            file.write(content)
+        # The temporary file is created owner-only.
+        os.chmod(temporary_path, path.stat().st_mode if path.exists() else 0o644)
+        os.replace(temporary_path, path)
+    finally:
+        temporary_path.unlink(missing_ok=True)
+
+
 class YamlModuleOutputStage(OutputStage):
+    """
+    Writes the top module YAML. Nested modules edited in the GUI are written back
+    to their own files in place, or with `save_as` to new files beside the top YAML.
+    Without an `output_path` they are inlined along with the modules containing them;
+    unedited modules stay file references. Rewritten files keep their comment header.
+    """
+
     name: str = "Module YAML"
 
     save_positions: bool
 
-    def __init__(self, *, save_positions: bool = False, positions_filename: Optional[str] = None):
+    def __init__(
+        self,
+        *,
+        save_positions: bool = False,
+        positions_filename: Optional[str] = None,
+        output_path: Optional[Path] = None,
+        save_as: bool = False,
+    ):
+        self.output_path = output_path
         self.save_positions = save_positions
         self.positions_filename = positions_filename
+        self.save_as = save_as
+
+    def _module_files(self, ctx: BuildContext) -> dict[Module, Path]:
+        """Files to write the edited nested modules, and the parents referencing them, to."""
+        assert ctx.top_module is not None
+        edited = [m for m in ctx.edited_modules if _yaml_source(m) is not None]
+        # Edited modules without a file of their own are inlined in their parent.
+        if not edited or self.output_path is None:
+            return {}
+        if self.save_as:
+            return self._new_module_files(ctx.top_module, edited)
+        return self._in_place_module_files(ctx.top_module, edited)
+
+    @staticmethod
+    def _in_place_module_files(top: Module, edited: list[Module]) -> dict[Module, Path]:
+        files = {}
+        for module in edited:
+            path = cast(Path, _yaml_source(module))
+            if library_core_of(path) is not None:
+                raise InPlaceSaveException(
+                    f"Module '{module.id.name}' is the library core '{path}', which cannot be "
+                    "modified in place; save the design as new files instead"
+                )
+            files[module] = path
+        backend = ModuleDescriptionBackend()
+        for path in set(files.values()):
+            versions = {
+                backend.represent(module).description.to_yaml(path=path)
+                for module in top.hierarchy()
+                if _yaml_source(module) == path
+            }
+            if len(versions) > 1:
+                raise InPlaceSaveException(
+                    f"Instances of '{path}' differ, so they cannot share the file; "
+                    "save the design as new files instead"
+                )
+        return files
+
+    def _new_module_files(self, top: Module, edited: list[Module]) -> dict[Module, Path]:
+        assert self.output_path is not None
+        directory = self.output_path.parent
+        # A parent whose reference changes needs a copy of its own as well.
+        copies = [m for m in _changed_modules(top, edited) if _yaml_source(m) is not None]
+        kept_ids = {m.id for m in top.hierarchy() if m not in copies}
+        taken = {self.output_path.resolve()}
+        files = dict[Module, Path]()
+        for module in copies:
+            # Module identifiers must stay unique, or the saved design cannot be loaded.
+            ident = module.id = _free_id(module.id, kept_ids)
+            path, suffix = directory / f"{ident.name}.yaml", 0
+            while path.exists() or path.resolve() in taken:
+                suffix += 1
+                path = directory / f"{ident.name}_{suffix}.yaml"
+            taken.add(path.resolve())
+            files[module] = path
+        return files
 
     @override
     def generate_output(self, ctx: BuildContext):
@@ -448,24 +619,59 @@ class YamlModuleOutputStage(OutputStage):
         else:
             out_pos = None
 
-        des_backend = ModuleDescriptionBackend(positions_file=out_pos and Path(out_pos.filename))
+        module_files = self._module_files(ctx)
+        _rename_clashing(ctx.top_module)
+        des_backend = ModuleDescriptionBackend(
+            positions_file=out_pos and Path(out_pos.filename),
+            module_files=module_files,
+            inline_modules=(
+                _changed_modules(ctx.top_module, ctx.edited_modules)
+                if self.output_path is None
+                else ()
+            ),
+        )
         repr_des = des_backend.represent(ctx.top_module)
-        out_des = next(des_backend.serialize(repr_des))
+        # Serialize before output hooks. Without a known destination, absolute file
+        # references keep the generated content valid wherever build() writes it.
+        out_des = BackendOutputInfo(
+            filename=f"{repr_des.base_name}.yaml",
+            content=(self.output_path and _header(self.output_path) or "")
+            + repr_des.description.to_yaml(
+                path=self.output_path, absolute_paths=self.output_path is None
+            ),
+        )
+
+        out_modules = list[tuple[Path, str]]()
+        for module, path in module_files.items():
+            source = cast(Path, _yaml_source(module))
+            module_backend = ModuleDescriptionBackend(
+                module_files=module_files, positions_file=_positions_file(source, path)
+            )
+            description = module_backend.represent(module).description
+            out_modules.append((path, _header(source) + description.to_yaml(path=path)))
 
         assert self.name not in ctx.outputs
-        ctx.outputs[self.name] = (out_des, out_pos)
+        ctx.outputs[self.name] = (out_des, out_pos, out_modules)
 
     @override
     def write_output_to(self, target_dir: Path, ctx: BuildContext):
         assert self.name in ctx.outputs
-        out_des, out_pos = cast(
-            tuple[BackendOutputInfo, Optional[BackendOutputInfo]], ctx.outputs[self.name]
+        out_des, out_pos, out_modules = cast(
+            tuple[BackendOutputInfo, Optional[BackendOutputInfo], list[tuple[Path, str]]],
+            ctx.outputs[self.name],
         )
 
-        out_des.save(target_dir)
+        # Nested modules first, so the top YAML never references a file not yet written.
+        for path, content in out_modules:
+            _replace_file(path, content)
+        if self.output_path is None:
+            out_des.save(target_dir)
+        else:
+            # RPC saves use a chosen filename and atomically replace the YAML.
+            _replace_file(self.output_path, out_des.content)
         if self.save_positions:
             assert out_pos is not None
-            out_pos.save(target_dir)
+            out_pos.save(self.output_path.parent if self.output_path else target_dir)
 
 
 class YamlDeclarationOutputStage(OutputStage):

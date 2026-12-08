@@ -548,6 +548,10 @@
       ],
       "layer": "Modules",
       "name": "axi_axil_adapter v0.1 (vendor/libdefault)",
+      "pill": {
+        "color": "#cccccc",
+        "text": "External"
+      },
       "properties": [
         {
           "default": "32",
@@ -701,7 +705,11 @@
         }
       ],
       "layer": "Modules",
-      "name": "axi_dispctrl v0.1 (vendor/libdefault)"
+      "name": "axi_dispctrl v0.1 (vendor/libdefault)",
+      "pill": {
+        "color": "#cccccc",
+        "text": "External"
+      }
     },
     {
       "abstract": false,
@@ -764,6 +772,10 @@
       ],
       "layer": "Modules",
       "name": "axi_interconnect v0.1 (vendor/libdefault)",
+      "pill": {
+        "color": "#cccccc",
+        "text": "External"
+      },
       "properties": [
         {
           "default": "32",
@@ -880,7 +892,11 @@
         }
       ],
       "layer": "Modules",
-      "name": "axi_protocol_converter v0.1 (vendor/libdefault)"
+      "name": "axi_protocol_converter v0.1 (vendor/libdefault)",
+      "pill": {
+        "color": "#cccccc",
+        "text": "External"
+      }
     },
     {
       "abstract": false,
@@ -973,6 +989,10 @@
       ],
       "layer": "Modules",
       "name": "axis_async_fifo v0.1 (vendor/libdefault)",
+      "pill": {
+        "color": "#cccccc",
+        "text": "External"
+      },
       "properties": [
         {
           "default": "8",
@@ -1060,6 +1080,10 @@
       ],
       "layer": "Modules",
       "name": "axis_dwidth_converter v0.1 (vendor/libdefault)",
+      "pill": {
+        "color": "#cccccc",
+        "text": "External"
+      },
       "properties": [
         {
           "default": "64",
@@ -1121,7 +1145,11 @@
         }
       ],
       "layer": "Modules",
-      "name": "clock_crossing v0.1 (vendor/libdefault)"
+      "name": "clock_crossing v0.1 (vendor/libdefault)",
+      "pill": {
+        "color": "#cccccc",
+        "text": "External"
+      }
     },
     {
       "abstract": false,
@@ -1201,7 +1229,11 @@
         }
       ],
       "layer": "Modules",
-      "name": "dma_axi_in_axis_out v0.1 (vendor/libdefault)"
+      "name": "dma_axi_in_axis_out v0.1 (vendor/libdefault)",
+      "pill": {
+        "color": "#cccccc",
+        "text": "External"
+      }
     },
     {
       "abstract": false,
@@ -1347,7 +1379,11 @@
         }
       ],
       "layer": "Modules",
-      "name": "hdmi_tx v0.1 (vendor/libdefault)"
+      "name": "hdmi_tx v0.1 (vendor/libdefault)",
+      "pill": {
+        "color": "#cccccc",
+        "text": "External"
+      }
     },
     {
       "abstract": false,
@@ -1415,7 +1451,11 @@
         }
       ],
       "layer": "Modules",
-      "name": "litex_mmcm v0.1 (vendor/libdefault)"
+      "name": "litex_mmcm v0.1 (vendor/libdefault)",
+      "pill": {
+        "color": "#cccccc",
+        "text": "External"
+      }
     },
     {
       "abstract": false,
@@ -1501,7 +1541,11 @@
         }
       ],
       "layer": "Modules",
-      "name": "proc_sys_reset v0.1 (vendor/libdefault)"
+      "name": "proc_sys_reset v0.1 (vendor/libdefault)",
+      "pill": {
+        "color": "#cccccc",
+        "text": "External"
+      }
     },
     {
       "abstract": false,
@@ -1764,7 +1808,11 @@
         }
       ],
       "layer": "Modules",
-      "name": "ps7 v0.1 (vendor/libdefault)"
+      "name": "ps7 v0.1 (vendor/libdefault)",
+      "pill": {
+        "color": "#cccccc",
+        "text": "External"
+      }
     },
     {
       "abstract": false,
@@ -1977,7 +2025,11 @@
         }
       ],
       "layer": "Modules",
-      "name": "top v0.1 (vendor/libdefault)"
+      "name": "top v0.1 (vendor/libdefault)",
+      "pill": {
+        "color": "#a3d9a5",
+        "text": "Generated"
+      }
     }
   ]
 }

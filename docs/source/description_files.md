@@ -523,7 +523,13 @@ structure:
 ### Saving and extracting modules
 
 The YAML backend preserves public declarations, implementation structure, parameter overrides, domain assignments, interconnects, address maps, configuration and extensions.
-Referenced module files remain references. Inline definitions remain inline. GUI saves may also write a positions file and reference it through root `positions`.
+Referenced module files remain references. Inline definitions remain inline.
+A GUI save writes an edited nested module back to its own file. Save As instead writes edited nested modules, and the modules referencing them, to new files next to the design.
+A library core, or a file whose instances were edited differently, cannot be written back. Save then offers to write new files, as Save As does.
+The GUI shows the structure of an external module read-only.
+GUI saves keep named memory maps separate from interconnect subordinate settings.
+GUI saves may also write a positions file and reference it through root `positions`.
+Generator-backed instances retain their `generate` provider and options through YAML and GUI saves, so loading the saved description runs the provider again.
 
 `topwrap extract --design project.yaml` deliberately emits only the public declaration as an external module description. HDL packaging likewise describes the existing HDL.
 These outputs use the same schema with `implementation: external` and `structure` omitted.

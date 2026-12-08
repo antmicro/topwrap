@@ -3,7 +3,7 @@
 
 import logging
 from pathlib import Path
-from typing import Iterator, Optional
+from typing import Iterable, Iterator, Optional
 
 from topwrap.cli import load_interfaces_from_repos, load_modules_from_repos
 from topwrap.config import library_scope
@@ -313,14 +313,20 @@ class BuildPipeline:
         fuse: bool = False,
         fuse_part: Optional[str] = None,
         fuse_src_dirs: Optional[list[Path]] = None,
+        modules: Iterable[Module] = (),
+        top: Optional[Module] = None,
     ):
+        """
+        :param modules: Modules whose declarations the specification only represents.
+        :param top: The module the dataflow's entry graph was created from.
+        """
         outputs: list[OutputStage] = [SystemVerilogOutputStage()]
         if fuse:
             outputs += [FuseSocOutputStage(fuse_part, fuse_src_dirs)]
 
         return BuildPipeline(
             inputs=[
-                KpmInputStage(),
+                KpmInputStage(modules=modules, top=top),
             ],
             transformations=[],
             validations=[
@@ -334,11 +340,22 @@ class BuildPipeline:
 
     @staticmethod
     def kpm_yaml_pipeline(
-        target_subgraph: Optional[str] = None, positions_filename: Optional[str] = None
+        target_subgraph: Optional[str] = None,
+        positions_filename: Optional[str] = None,
+        output_path: Optional[Path] = None,
+        save_as: bool = False,
+        modules: Iterable[Module] = (),
+        top: Optional[Module] = None,
     ):
+        """
+        :param save_as: Write edited nested modules to new files beside `output_path`
+            instead of their own files.
+        :param modules: Modules whose declarations the specification only represents.
+        :param top: The module the dataflow's entry graph was created from.
+        """
         return BuildPipeline(
             inputs=[
-                KpmInputStage(target_subgraph),
+                KpmInputStage(target_subgraph, modules, top),
             ],
             transformations=[],
             validations=[
@@ -348,7 +365,12 @@ class BuildPipeline:
                 InterconnectHasClockReset(logging.WARNING),
             ],
             outputs=[
-                YamlModuleOutputStage(save_positions=True, positions_filename=positions_filename),
+                YamlModuleOutputStage(
+                    save_positions=True,
+                    positions_filename=positions_filename,
+                    output_path=output_path,
+                    save_as=save_as,
+                ),
             ],
         )
 

@@ -99,6 +99,24 @@ def get_intf_def_by_id_or_error(id: Identifier) -> InterfaceDefinition:
 
 
 class TestModuleDescriptionBackend:
+    def test_parameter_width_and_struct_default_survive_roundtrip(self):
+        from topwrap.backend.yaml.common.types import ComplexParameter
+
+        original = ModuleDescriptionFrontend().parse_str("""
+id: example.org:test:values:1.0
+implementation: external
+parameters:
+  MASK: {value: 3, width: 8}
+types:
+  request: {members: [{name: valid, type: [0, 0]}]}
+signals:
+  in: [{name: req, type: request, default: "'0"}]
+""")
+        output = ModuleDescriptionBackend().represent(original).description
+        restored = ModuleDescriptionFrontend().parse_str(output.to_yaml())
+        assert restored.parameters[0].default_value.raw == ComplexParameter(value=3, width=8)
+        assert restored.ports[0].default_value.value == "'0"
+
     @pytest.mark.parametrize("top", [simp_top, intf_top, intr_top, hier_top, adv_top])
     def test_ir_examples(self, top: Module):
         backend = ModuleDescriptionBackend(include_structure=False)

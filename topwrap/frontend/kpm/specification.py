@@ -7,11 +7,13 @@ from typing import Iterable, Iterator, Optional, cast
 
 from pipeline_manager.dataflow_builder.entities import Direction
 
+from topwrap import library
 from topwrap.backend.kpm.common import PORT_INTF_TYPE, LayerType, Positions
 from topwrap.frontend.kpm.common import (
     KpmFrontendParseException,
     kpm_dir_to_ir_intf,
     kpm_dir_to_ir_port,
+    kpm_val_to_elab_val,
 )
 from topwrap.frontend.kpm.dataflow import KpmDataflowFrontend
 from topwrap.kpm_common import SPECIFICATION_VERSION
@@ -29,6 +31,18 @@ from topwrap.model.module import Implementation, Module
 from topwrap.util import JsonType
 
 logger = logging.getLogger(__name__)
+
+
+def _source_refs(source: Optional[str]) -> list[FileReference]:
+    """References of a module from its recorded source, resolving library cores to their file."""
+    if source is None:
+        return []
+    if source.startswith("core:"):
+        try:
+            return [FileReference(library.resolve_module(source.removeprefix("core:")))]
+        except library.LibraryError:
+            pass
+    return [FileReference(Path(source))]
 
 
 class KpmSpecificationFrontend:
@@ -81,8 +95,9 @@ class KpmSpecificationFrontend:
                 )
             ]
             front = KpmDataflowFrontend([m[0] for m in modules])
-            # Pass all graphs together so nested subgraph references can be resolved
-            yield front.parse({"graphs": graphs})
+            # GUI saves can omit unchanged subgraphs and refer to specification templates.
+            for graph in graphs:
+                yield front.parse({"graphs": graphs}, target_subgraph_id=graph["id"])
             yield from modules
             return
 
@@ -97,34 +112,7 @@ class KpmSpecificationFrontend:
                     f"Node {node['name']} lacks additionalData vith VLNV"
                 )
 
-            if source is not None:
-                ref = (
-                    FileReference(source)
-                    if add.get("source", None) is None
-                    else FileReference(Path(add["source"]))
-                )
-                refs = [ref]
-            else:
-                refs = []
-            mod = Module(id=Identifier(**add["full_module_id"]), refs=refs)
-
-            if (config := add.get("config", None)) is not None:
-                mod.implementation = Implementation.GENERATED
-                mod.add_config(ConfigDescription.from_dict(config))
-
-            prop: JsonType
-            for prop in node.get("properties", ()):
-                # skip clock/reset domain assignment properties
-                if prop["name"].startswith("Domain for"):
-                    continue
-
-                # skip intf param properties
-                if prop["name"].startswith("Interface Param"):
-                    continue
-
-                mod.add_parameter(
-                    Parameter(name=prop["name"], default_value=ElaboratableValue(prop["default"]))
-                )
+            mod = self._create_module(node)
 
             intf: JsonType
             for intf in node.get("interfaces", ()):
@@ -170,6 +158,22 @@ class KpmSpecificationFrontend:
 
             yield mod, {}
 
+    def _create_module(self, node: JsonType) -> Module:
+        add = node["additionalData"]
+        refs = _source_refs(add.get("source"))
+        mod = Module(id=Identifier(**add["full_module_id"]), refs=refs)
+
+        if (config := add.get("config")) is not None:
+            mod.implementation = Implementation.GENERATED
+            mod.add_config(ConfigDescription.from_dict(config))
+
+        for prop in node.get("properties", ()):
+            if prop["name"].startswith(("Domain for", "Interface Param")):
+                continue
+            default = kpm_val_to_elab_val(prop["default"]) if prop["default"] != "" else None
+            mod.add_parameter(Parameter(name=prop["name"], default_value=default))
+        return mod
+
     def _create_hidden_intf_params(
         self, node: JsonType, intf: JsonType, idef: InterfaceDefinition
     ) -> dict[ObjectId[Parameter], ElaboratableValue]:
@@ -179,6 +183,6 @@ class KpmSpecificationFrontend:
         for param in idef.parameters:
             for prop in props:
                 if prop["name"] == f"Interface Param {intf['name']} {param.name}":
-                    params[param._id] = ElaboratableValue(prop["default"])
+                    params[param._id] = kpm_val_to_elab_val(prop["default"])
                     break
         return params

@@ -32,6 +32,8 @@ from topwrap.backend.kpm.common import (
 )
 from topwrap.backend.kpm.common import InterconnectMetanodeStrings as IMS
 from topwrap.backend.kpm.specification import KpmSpecificationBackend
+from topwrap.backend.yaml.backend import ModuleDescriptionBackend
+from topwrap.backend.yaml.common.module_schema import ModuleStructure
 from topwrap.frontend.kpm.common import (
     KpmFrontendParseException,
     is_metanode,
@@ -39,6 +41,7 @@ from topwrap.frontend.kpm.common import (
     kpm_dir_to_ir_port,
     kpm_val_to_elab_val,
 )
+from topwrap.frontend.yaml.module import ModuleDescriptionFrontend
 from topwrap.interconnects.types import INTERCONNECT_TYPES
 from topwrap.kpm_common import SPECIFICATION_VERSION
 from topwrap.model.config import ConfigDescription
@@ -65,7 +68,14 @@ from topwrap.model.misc import (
     ObjectId,
     QuerableView,
 )
-from topwrap.model.module import ClockDomain, Implementation, Module, ModuleInstance, ResetDomain
+from topwrap.model.module import (
+    ClockDomain,
+    GeneratorInvocation,
+    Implementation,
+    Module,
+    ModuleInstance,
+    ResetDomain,
+)
 from topwrap.util import JsonType, UnreachableError
 
 KpmIntfId = str
@@ -221,7 +231,7 @@ class KpmDataflowFrontend:
     _confmap: dict[str, ConfigDescription]
     _subgraph_cache: dict[str, Module]
 
-    def __init__(self, modules: Iterable[Module]) -> None:
+    def __init__(self, modules: Iterable[Module], top: Optional[Module] = None) -> None:
         """
         :param modules: A collection of modules which can potentially
             be used in subsequent dataflows.
@@ -231,7 +241,8 @@ class KpmDataflowFrontend:
         self._modmap = {}
         self._confmap = {}
         self._subgraph_cache = {}
-        modids = {m.id: m for m in modules}
+        self._modids = modids = {m.id: m for m in modules}
+        self._top = top
 
         spec = KpmSpecificationBackend.default()
         for mod in modules:
@@ -258,6 +269,7 @@ class KpmDataflowFrontend:
         """
 
         data = _KpmDataflowInstanceData(self._spec, dataflow)
+        self._subgraph_cache.clear()
 
         tgt = None
         if target_subgraph_id is None:
@@ -268,9 +280,15 @@ class KpmDataflowFrontend:
                 if graph.id == target_subgraph_id:
                     tgt = graph
         assert tgt is not None
-        return self._parse(source, tgt, data), {
-            mid.resolve().id: pos for mid, pos in data._positions.items()
-        }
+        original = self._top if target_subgraph_id is None else None
+        module = self._parse(source, tgt, data, original)
+        self._add_module_file_ref(module, original)
+        return module, {mid.resolve().id: pos for mid, pos in data._positions.items()}
+
+    @property
+    def subgraph_modules(self) -> dict[str, Module]:
+        """Modules parsed from subgraphs by the last `parse`, keyed on graph ID."""
+        return dict(self._subgraph_cache)
 
     def _validate_domain_names(self, graph: DataflowGraph) -> None:
         domain_names = set[tuple[str, str]]()
@@ -283,14 +301,23 @@ class KpmDataflowFrontend:
                 domain_names.add(key)
 
     def _parse(
-        self, source: Optional[Path], graph: DataflowGraph, data: _KpmDataflowInstanceData
+        self,
+        source: Optional[Path],
+        graph: DataflowGraph,
+        data: _KpmDataflowInstanceData,
+        original: Optional[Module] = None,
     ) -> Module:
+        """
+        :param original: The module the graph was created from, whose declaration
+            is kept even if the graph renames it.
+        """
+        if (graph.additional_data or {}).get("has_selected_connections"):
+            raise KpmFrontendParseException(
+                "This graph contains selected port connections, which cannot be restored "
+                "from the GUI. Use the module YAML to preserve the selections."
+            )
         self._validate_domain_names(graph)
-        mod = Module(
-            id=Identifier(f"anon_{graph.id}"),
-            refs=[FileReference(source)] if source else (),
-        )
-        mod.implementation = Implementation.GENERATED
+        mod = self._create_graph_module(source, graph, original)
 
         unrealised_intrs = list[Node]()
 
@@ -344,19 +371,106 @@ class KpmDataflowFrontend:
                 name = node.instance_name or node.name
                 data.positions_of(mod).interconnects[name] = (node.position.x, node.position.y)
 
+        self._retain_graph_io(mod, graph)
         self._process_connections(mod, data, graph)
 
-        self._create_inverter_conns(mod, data)
+        self._create_inverter_conns(mod, data, graph)
         self.update_ip_domains(mod, data)
 
         self._realize_connections(mod, data)
 
-        self._create_clock_domains(mod, data)
-        self._create_reset_domains(mod, data)
+        self._create_clock_domains(mod, data, graph)
+        self._create_reset_domains(mod, data, graph)
         self._realize_clock_reset_assignments(mod, data)
+        self._restore_memory_maps(mod, graph)
 
         self._add_config(mod.id, mod)
+        mod.implementation = Implementation(
+            (graph.additional_data or {}).get("implementation", "generated")
+        )
         return mod
+
+    def _restore_memory_maps(self, mod: Module, graph: DataflowGraph):
+        metadata = graph.additional_data or {}
+        if "memory_maps" not in metadata:
+            return
+        maps = {name: {} for name in metadata["memory_maps"]}
+        for node in graph._nodes.values():
+            for name, entries in (node.additional_data or {}).get("memory_maps", {}).items():
+                maps.setdefault(name, {})[node.instance_name or node.name] = entries
+        description = ModuleStructure.from_dict({"memory_maps": maps})
+        ModuleDescriptionFrontend()._parse_memory_maps(mod, description.memory_maps)
+        associations = {
+            node.id: node.additional_data["memory_map"]
+            for node in graph._nodes.values()
+            if (node.additional_data or {}).get("memory_map") is not None
+        }
+        for node_id, name in associations.items():
+            if (node := graph._nodes.get(node_id)) is None:
+                continue
+            interconnect = mod.interconnects.find_by_name_or_error(node.instance_name or node.name)
+            interconnect.memory_map = mod.memory_maps[name]
+            updated = {}
+            for address, entry in interconnect.memory_map.map.items():
+                for reference, params in interconnect.subordinates.items():
+                    if reference.resolve() == entry.ref_iface:
+                        entry.ref_iface = reference.resolve()
+                        address = params.address.elaborate()
+                        entry.parameters["size"] = params.size
+                        break
+                else:
+                    # A subordinate disconnected in the GUI leaves the memory map.
+                    continue
+                if address in updated:
+                    raise KpmFrontendParseException(
+                        f"Duplicate address {address} in memory map '{name}'"
+                    )
+                updated[address] = entry
+            interconnect.memory_map.map = updated
+
+    def _create_graph_module(
+        self, source: Optional[Path], graph: DataflowGraph, original: Optional[Module]
+    ) -> Module:
+        mod = Module(
+            id=Identifier(f"anon_{graph.id}"),
+            refs=[FileReference(source)] if source else (),
+        )
+        for node in graph._nodes.values():
+            if node.name == IdentifierMetanode.name:
+                identifier = Identifier(
+                    name=self._parse_property(node, "Name").value,
+                    vendor=self._parse_property(node, "Vendor").value,
+                    library=self._parse_property(node, "Library").value,
+                    version=self._parse_property(node, "Version").value,
+                )
+                if (known := original or self._modids.get(identifier)) is not None:
+                    declaration = ModuleDescriptionBackend(include_structure=False).represent(known)
+                    mod = ModuleDescriptionFrontend(
+                        interfaces=[interface.definition for interface in known.interfaces]
+                    ).parse(None, declaration.description)
+                    if source is not None:
+                        mod.add_reference(FileReference(source))
+                break
+        mod.implementation = Implementation.GENERATED
+        return mod
+
+    def _retain_graph_io(self, mod: Module, graph: DataflowGraph):
+        exposed = {
+            interface.external_name
+            for node in graph._nodes.values()
+            for interface in node.interfaces
+            if interface.external_name is not None
+        }
+        mod._interfaces = [interface for interface in mod.interfaces if interface.name in exposed]
+        signals = {
+            reference.io._id
+            for interface in mod.interfaces
+            for reference in interface.signals.values()
+            if reference is not None
+        }
+        mod._ports = [port for port in mod.ports if port.name in exposed or port._id in signals]
+        mod._clocks = [clock for clock in mod.clocks if clock.clock in mod.ports]
+        mod._resets = [reset for reset in mod.resets if reset.reset in mod.ports]
 
     def _check_io_metanode(self, node: Node):
         exposed = next((itf for itf in node.interfaces if itf.external_name is not None), None)
@@ -371,6 +485,14 @@ class KpmDataflowFrontend:
                 f"({node.id}) exposes the wrong interface"
             )
 
+    @staticmethod
+    def _add_module_file_ref(mod: Module, original: Optional[Module]):
+        """Keep the YAML file of the module the graph was created from, even if renamed."""
+        if original is not None:
+            for ref in original.refs:
+                if ref.file.suffix in (".yaml", ".yml"):
+                    mod.add_reference(ref)
+
     def _add_config(self, id: Identifier, des: Module):
         if (config := self._confmap.get(id_to_kpm_name(id), None)) is not None:
             des.add_config(config)
@@ -381,8 +503,6 @@ class KpmDataflowFrontend:
         data: _KpmDataflowInstanceData,
         graph: DataflowGraph,
     ):
-        assert mod.implementation is Implementation.GENERATED
-
         for conn in graph._connections.values():
             from_uniq = KpmUniqueInterface(graph, conn.from_interface)
             to_uniq = KpmUniqueInterface(graph, conn.to_interface)
@@ -419,10 +539,11 @@ class KpmDataflowFrontend:
         self,
         mod: Module,
         data: _KpmDataflowInstanceData,
+        graph: DataflowGraph,
     ):
-        assert mod.implementation is Implementation.GENERATED
-
         for node in data.inverters:
+            if node.id not in graph._nodes:
+                continue
             if node.id not in data.to_inverter_conns:
                 raise KpmFrontendParseException(
                     f"Inverter node ({node.id}) does not have anything connected to it's input"
@@ -471,8 +592,6 @@ class KpmDataflowFrontend:
                 data.positions_of(mod).inverters[key] = (node.position.x, node.position.y)
 
     def _realize_connections(self, mod: Module, data: _KpmDataflowInstanceData):
-        assert mod.implementation is Implementation.GENERATED
-
         p_cons = data.pending_connections.get(mod._id, [])
         i_cons = data.inferred_cons.get(mod._id, [])
 
@@ -484,10 +603,11 @@ class KpmDataflowFrontend:
         self,
         mod: Module,
         data: _KpmDataflowInstanceData,
+        graph: DataflowGraph,
     ):
-        assert mod.implementation is Implementation.GENERATED
-
         for dom in data.clock_doms:
+            if dom.id not in graph._nodes:
+                continue
             props = QuerableView(dom.properties)
 
             name = props.find_by_name_or_error(DomainMetanodeStrings.DOMAIN_PROP.value).value
@@ -510,10 +630,11 @@ class KpmDataflowFrontend:
         self,
         mod: Module,
         data: _KpmDataflowInstanceData,
+        graph: DataflowGraph,
     ):
-        assert mod.implementation is Implementation.GENERATED
-
         for dom in data.reset_doms:
+            if dom.id not in graph._nodes:
+                continue
             props = QuerableView(dom.properties)
 
             name = props.find_by_name_or_error(DomainMetanodeStrings.DOMAIN_PROP.value).value
@@ -552,10 +673,10 @@ class KpmDataflowFrontend:
         mod: Module,
         data: _KpmDataflowInstanceData,
     ):
-        assert mod.implementation is Implementation.GENERATED
-
         for (inst_id, clk_id), dom_name in data.pending_clk_assignments.items():
             inst = inst_id.resolve()
+            if inst.parent is not mod:
+                continue
             dom = mod.clock_domains.find_by_name(dom_name)
             if dom is None:
                 logger.warning(
@@ -567,6 +688,8 @@ class KpmDataflowFrontend:
 
         for (inst_id, rst_id), dom_name in data.pending_rst_assignments.items():
             inst = inst_id.resolve()
+            if inst.parent is not mod:
+                continue
             dom = mod.reset_domains.find_by_name(dom_name)
             if dom is None:
                 logger.warning(
@@ -587,7 +710,10 @@ class KpmDataflowFrontend:
             subg = data.flow.get_graph_by_id(node.subgraph)
             module = self._subgraph_cache.get(subg.id)
             if module is None:
-                module = self._parse(source, subg, data)
+                # Inline subgraphs have no source file of their own.
+                original = self._modmap.get(node.name)
+                module = self._parse(None, subg, data, original)
+                self._add_module_file_ref(module, original)
                 self._subgraph_cache[subg.id] = module
         else:
             module = self._modmap.get(node.name)
@@ -597,9 +723,14 @@ class KpmDataflowFrontend:
                 )
 
         inst = ModuleInstance(name=node.instance_name or node.name, module=module)
+        generator = (node.additional_data or {}).get("generator")
+        if generator is not None:
+            inst.generator = GeneratorInvocation(**yaml.safe_load(generator))
 
         for prop in node.properties:
             if (param := module.parameters.find_by_name(prop.name)) is not None:
+                if prop.value == "" and param.default_value is None:
+                    continue
                 inst.parameters[param._id] = kpm_val_to_elab_val(prop.value)
 
         twints = {itf.name: itf for itf in module.interfaces}
@@ -614,7 +745,6 @@ class KpmDataflowFrontend:
         return inst
 
     def update_ip_domains(self, mod: Module, data: _KpmDataflowInstanceData):
-        assert mod.implementation is Implementation.GENERATED
         for inst in mod.components:
             for clk in inst.module.clocks:
                 self._resolve_domain(mod, clk, inst, data)
@@ -786,8 +916,22 @@ class KpmDataflowFrontend:
     ):
         assert kpm_intf.interface.external_name is not None
 
-        twtype = next(self._infer_io_type(data, kpm_intf.graph, kpm_intf.interface), Bit())
-        if isinstance(twtype, tuple):
+        name = kpm_intf.interface.external_name
+        original_name = (
+            (kpm_intf.graph.additional_data or {}).get("externals", {}).get(node.id, name)
+        )
+        if (known_interface := des.interfaces.find_by_name(original_name)) is not None:
+            known_interface.name = name
+            known_interface.mode = kpm_dir_to_ir_intf(kpm_intf.interface.direction)
+            ref = ReferencedInterface.external(known_interface)
+        elif (known_port := des.ports.find_by_name(original_name)) is not None:
+            known_port.name = name
+            known_port.direction = kpm_dir_to_ir_port(kpm_intf.interface.direction)
+            ref = ReferencedPort.external(known_port)
+        elif isinstance(
+            twtype := next(self._infer_io_type(data, kpm_intf.graph, kpm_intf.interface), Bit()),
+            tuple,
+        ):
             inst_intf = twtype[0]
             inst = twtype[1]
 

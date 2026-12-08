@@ -5,7 +5,8 @@ from __future__ import annotations
 
 import logging
 from collections import deque
-from typing import Iterable, Iterator, Mapping, Optional, Union
+from dataclasses import dataclass, field
+from typing import Any, Iterable, Iterator, Mapping, Optional, Union
 
 from topwrap.model.config import ConfigDescription
 from topwrap.model.connections import (
@@ -40,6 +41,12 @@ from topwrap.model.misc import (
 logger = logging.getLogger(__name__)
 
 
+@dataclass
+class GeneratorInvocation:
+    provider: str
+    options: dict[str, Any] = field(default_factory=dict)
+
+
 class ModuleInstance(ModelBase):
     """
     Represents an instantiated module with values supplied for
@@ -66,6 +73,9 @@ class ModuleInstance(ModelBase):
     #: Assignments between this instance's reset inputs and reset domains.
     resets: dict[ObjectId[Reset], Optional[ResetDomain]]
 
+    #: Generator recipe used to recreate this instance's module.
+    generator: Optional[GeneratorInvocation]
+
     #: Reference to the module that contains this component.
     parent: Module
 
@@ -77,6 +87,7 @@ class ModuleInstance(ModelBase):
         parameters: Mapping[ObjectId[Parameter], ElaboratableValue] = {},
         clocks: Mapping[ObjectId[Clock], ClockDomain] = {},
         resets: Mapping[ObjectId[Reset], ResetDomain] = {},
+        generator: Optional[GeneratorInvocation] = None,
     ) -> None:
         super().__init__()
         self.name = name
@@ -87,6 +98,7 @@ class ModuleInstance(ModelBase):
         self.parameters.update(parameters)
         self.clocks.update(clocks)
         self.resets.update(resets)
+        self.generator = generator
 
 
 class ClockDomain(ModelBase):

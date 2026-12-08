@@ -123,7 +123,13 @@ class KpmSpecificationBackend:
             KpmNodeAdditionalData(full_module_id=asdict(mod.id), source=source, config=config),
         )
 
-        if mod.implementation is not Implementation.GENERATED:
+        generated = mod.implementation is Implementation.GENERATED
+        self._spec.add_node_type_pill(
+            nid.name,
+            "Generated" if generated else "External",
+            "#a3d9a5" if generated else "#cccccc",
+        )
+        if not generated:
             self._spec.add_node_type_context_menu_action(
                 nid.name, "Export IP", "custom_download_ip", "Save", True
             )
@@ -175,7 +181,7 @@ class KpmSpecificationBackend:
                 side=Side.RIGHT.value if port.direction == PortDirection.INOUT else None,
             )
 
-        if recursive and mod.implementation is Implementation.GENERATED:
+        if recursive:
             for comp in mod.components:
                 self.add_module(comp.module, recursive=True)
 

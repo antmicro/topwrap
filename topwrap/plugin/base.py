@@ -67,6 +67,9 @@ class BuildContext:
     #: Map of module identifiers to the KPM position definitions.
     positions: dict[Identifier, Positions] = field(default_factory=dict)
 
+    #: Nested modules edited in the GUI that no longer match their source file.
+    edited_modules: list[Module] = field(default_factory=list)
+
     @property
     def all_modules(self) -> Iterable[Module]:
         return itertools.chain(self.repo_modules, self.loaded_modules)

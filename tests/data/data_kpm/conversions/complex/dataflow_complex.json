@@ -2,6 +2,15 @@
   "version": "20250623.14",
   "graphs": [
     {
+      "additionalData": {
+        "externals": {
+          "758b2fd8-58fe-4154-b76d-167225653e9a": "c_unt_in",
+          "842d20c0-ffec-43f3-a6ad-f73acc01d8ae": "legacy_external_type",
+          "8dadeb34-f7c4-4a33-be3f-91b779b324ab": "cs_s1_f_int_out_2",
+          "ad699c44-82d9-4d8a-9f06-9cb68316ec9e": "cout",
+          "bc90f476-7b87-461f-8859-aa7650c8cc58": "cin"
+        }
+      },
       "connections": [
         {
           "from": "91812bae-4e7e-4fa2-9f9b-8651e70eddd8",
@@ -360,6 +369,12 @@
       ]
     },
     {
+      "additionalData": {
+        "externals": {
+          "395be6a8-0a1c-4163-9a23-fdf63819484f": "legacy_external_type",
+          "8ad8549f-7612-44a2-9472-bc4633704488": "customized_ext_name_port"
+        }
+      },
       "connections": [
         {
           "from": "39f4c011-7a13-4de8-a30d-98716c727987",
@@ -564,6 +579,11 @@
       ]
     },
     {
+      "additionalData": {
+        "externals": {
+          "1f350100-1c05-4444-aca2-cd66bcb9f1eb": "exposed"
+        }
+      },
       "connections": [
         {
           "from": "0dcedcbc-5b96-4b47-89b3-4ea9bdf548f1",
@@ -681,6 +701,12 @@
       ]
     },
     {
+      "additionalData": {
+        "externals": {
+          "1a3bb8e1-886f-4e44-bfa3-76a4b218a8b2": "cs_s1_mint_in_2",
+          "5f713854-f028-40bc-8a47-e8cbd57d46e2": "cs_s2_f_int_in_2"
+        }
+      },
       "connections": [
         {
           "from": "fea09d3c-383f-42b4-a44d-5a306c8a3d5d",

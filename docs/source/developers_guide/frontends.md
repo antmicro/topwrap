@@ -57,12 +57,14 @@ Callers using `best_effort` should therefore validate the returned modules, port
 
 ### AutomaticFrontend
 
-`AutomaticFrontend` forwards modules and interface definitions from the frontends selected for each input format. Its `parse_structure=True` argument enables SystemVerilog hierarchy recovery; the default reads HDL declarations only.
+`AutomaticFrontend` forwards modules, interface definitions and positions from the frontends selected for each input format. Its `parse_structure=True` argument enables SystemVerilog hierarchy recovery. The default reads HDL declarations only.
 
 ### KpmFrontend
 
 KpmFrontend class is used to parse KPM-specific files.
 It is mainly used for getting a design from a GUI.
+Supplied module definitions provide port types, defaults and clock/reset annotations.
+Renaming instances or external ports preserves their declarations.
 
 ### YamlFrontend
 

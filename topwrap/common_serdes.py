@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import re
+from copy import copy
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
@@ -65,7 +66,8 @@ class ResourcePathField(marshmallow.fields.Field):
             return None
         if not isinstance(value, ResourceReferenceHandler):
             raise marshmallow.ValidationError(f"Invalid type: '{type(value)}'")
-        value.update_meta(self.context)
+        value = copy(value)
+        value.meta = {**value.meta, **self.context}
         return value.to_str()
 
     def _deserialize(
@@ -332,9 +334,13 @@ class MarshmallowDataclassExtensions:
     def from_dict(cls, data: Dict[str, Any], **kwargs: Any) -> Self:
         return cast(Self, cls.Schema().load(data, **kwargs))
 
-    def to_yaml(self, **kwargs: Any) -> str:
+    def to_yaml(
+        self, *, path: Optional[Path] = None, absolute_paths: bool = False, **kwargs: Any
+    ) -> str:
         schema = self.Schema()
         schema.context[MetaKeys.SHOULD_INLINE.value] = True
+        if path is not None or absolute_paths:
+            schema.context[PathContext.CONTEXT_SAVE.value] = path
         return yaml.dump(schema.dump(self), Dumper=InlineYamlDumper, sort_keys=True, **kwargs)
 
     @classmethod

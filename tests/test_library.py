@@ -1,6 +1,7 @@
 # Copyright (c) 2026 Antmicro <www.antmicro.com>
 # SPDX-License-Identifier: Apache-2.0
 
+import json
 import shutil
 import subprocess
 from pathlib import Path
@@ -9,12 +10,14 @@ import pytest
 import yaml
 
 from topwrap import library
+from topwrap.backend.kpm.backend import KpmBackend
 from topwrap.backend.yaml.backend import ModuleDescriptionBackend
 from topwrap.backend.yaml.common.module_schema import (
     ModuleDescription,
     ModuleDescriptionFrontendException,
 )
-from topwrap.config import _resolve_library_uris
+from topwrap.config import _resolve_library_uris, library_scope
+from topwrap.frontend.kpm.frontend import KpmFrontend
 from topwrap.frontend.yaml.module import (
     ModuleDescriptionFrontend,
 )
@@ -518,6 +521,18 @@ structure:
         assert pipeline.ctx.top_module is not None
         a, b = (comp.module for comp in pipeline.ctx.top_module.components)
         assert a is b
+
+    def test_reference_survives_kpm(self, cores: Path):
+        top = ModuleDescriptionFrontend().parse_file(self._top(cores, "{a: {core: sub}}"))
+
+        with library_scope({"demo": str(cores)}):
+            kpm = KpmBackend(depth=-1).represent(top)
+            flow = [json.dumps(kpm.specification), json.dumps(kpm.dataflow)]
+            [*_, back] = KpmFrontend().parse_str(flow).modules
+            out = ModuleDescriptionBackend().represent(back).description
+
+        assert all(ip.module is None for ip in out.structure.ips.values())
+        assert out.structure.ips["a"].core == "example.com:demo:sub:0.1"
 
 
 class TestCoreReferenceRoundTrip:

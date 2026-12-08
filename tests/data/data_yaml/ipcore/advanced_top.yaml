@@ -62,8 +62,8 @@ interfaces:
       vendor: top.wrap
       version: '0.1'
 parameters:
-  CIF_ADDR_WIDTH: '32'
-  CIF_DATA_WIDTH: '64'
+  CIF_ADDR_WIDTH: 32
+  CIF_DATA_WIDTH: 64
 signals:
   in:
     - {name: char_streams, type: stream_struct}

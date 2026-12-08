@@ -9,8 +9,7 @@ import threading
 from base64 import b64encode
 from datetime import datetime
 from pathlib import Path
-from tempfile import NamedTemporaryFile
-from typing import Any, Optional, TypedDict, Union, cast
+from typing import Any, Iterable, Optional, TypedDict, Union, cast
 
 from pipeline_manager_backend_communication.communication_backend import (
     CommunicationBackend,
@@ -25,8 +24,10 @@ from topwrap.backend.yaml.backend import (
     ModuleDescriptionBackend,
 )
 from topwrap.model.misc import Identifier, QuerableView
+from topwrap.model.module import Implementation, Module
 from topwrap.plugin.pipeline import BuildPipeline, OutputDir
 from topwrap.plugin.steps import (
+    InPlaceSaveException,
     KpmDataflowOutputStage,
     KpmSpecificationOutputStage,
     YamlModuleOutputStage,
@@ -72,6 +73,7 @@ class RPCMethods:
         self.positions = params.positions
         self.client = client
         self.design_path = params.design_path
+        self.loaded_modules = params.loaded_modules
         # Use the $XDG_DATA_HOME as a destination for saving the dataflow, which defaults to
         # ~/.local/share
         xdg_data_home_var = Path(os.environ.get("XDG_DATA_HOME", "~/.local/share")).expanduser()
@@ -104,12 +106,24 @@ class RPCMethods:
 
     def dataflow_run(self, dataflow: JsonType) -> RPCEndpointReturnType:
         logging.debug(f"Dataflow run request received from {self.host}:{self.port}")
-        errors = _kpm_dataflow_run_handler(dataflow, self.specification, self.build_dir)
+        errors = _kpm_dataflow_run_handler(
+            dataflow, self.specification, self.build_dir, self._known_modules(), self.design
+        )
         if errors:
             # note: only the first error is sent to the KPM frontend
             return {"type": MessageType.ERROR.value, "content": errors[0]}
         else:
             return {"type": MessageType.OK.value, "content": "Build succeeded"}
+
+    def _known_modules(self) -> list[Module]:
+        """Modules the specification was built from, whose declarations it only represents."""
+        hierarchy = self.design.hierarchy() if self.design is not None else ()
+        return [*self.loaded_modules, *hierarchy]
+
+    def _kpm_pipeline(self, **kwargs: Any) -> BuildPipeline:
+        return BuildPipeline.kpm_yaml_pipeline(
+            modules=self._known_modules(), top=self.design, **kwargs
+        )
 
     def dataflow_stop(self, method: str) -> RPCEndpointReturnType:
         logging.debug(f"Dataflow stop request from {self.host}:{self.port}")
@@ -118,7 +132,7 @@ class RPCMethods:
     async def dataflow_export(self, dataflow: JsonType) -> RPCExportEndpointReturnType:
         logging.debug(f"Dataflow export request received from {self.host}:{self.port}")
 
-        pipeline = BuildPipeline.kpm_yaml_pipeline()
+        pipeline = self._kpm_pipeline()
         pipeline.prepare_str([json.dumps(self.specification)], json.dumps(dataflow))
         pipeline.process()
 
@@ -127,10 +141,7 @@ class RPCMethods:
 
         self.positions.update(ctx.positions)
 
-        out_des, _ = cast(
-            tuple[BackendOutputInfo, Optional[BackendOutputInfo]],
-            ctx.outputs[YamlModuleOutputStage.name],
-        )
+        out_des = cast(BackendOutputInfo, ctx.outputs[YamlModuleOutputStage.name][0])
 
         basename = (
             datetime.now()
@@ -193,6 +204,7 @@ class RPCMethods:
         spec = cast(JsonType, ctx.outputs[KpmSpecificationOutputStage.name])
         flow = cast(JsonType, ctx.outputs[KpmDataflowOutputStage.name])
         self.design = ctx.top_module
+        self.loaded_modules = ctx.loaded_modules
         self.specification = spec
         self.positions.update(pipeline.ctx.positions)
 
@@ -256,23 +268,27 @@ class RPCMethods:
         }
 
     def dialog_on_submit(self, name: str, data: JsonType):
-        if name == "DesignSaveDialog":
-            if self.dialog_future and not self.dialog_future.done():
-                self.dialog_future.set_result(data)
+        if self.dialog_future and not self.dialog_future.done():
+            self.dialog_future.set_result(data)
 
-    async def _prompt_for_path(self):
+    async def _ask(self, name: str) -> JsonType:
+        """Open the dialog `name` and wait until the user submits it."""
+        assert self.client is not None
+        # KPM does not report closing a dialog, so only a submission ends the wait.
+        self.dialog_future = asyncio.get_running_loop().create_future()
+        try:
+            await self.client.request("dialog_open", {"name": name})
+            return await self.dialog_future
+        finally:
+            self.dialog_future = None
+
+    async def _prompt_for_path(self, dialog: str = "DesignSaveDialog"):
         if self.client is None:
             logging.debug("Nonexistent RPC client; cannot save design changes")
             return
 
-        # Ask the user for path; wait for async return
-        try:
-            await self.client.request("dialog_open", {"name": "DesignSaveDialog"})
-            future = asyncio.get_running_loop().create_future()
-            self.dialog_future = future
-            res = await future
-        finally:
-            self.dialog_future = None
+        # Closing the dialog submits empty data.
+        res = await self._ask(dialog)
 
         if res.get("designSavePath", None):
             self.design_path = Path(res["designSavePath"])
@@ -284,7 +300,7 @@ class RPCMethods:
             )
 
     # This function assumes that self.design_path is not None
-    def _save_design_from_dataflow(self, dataflow: JsonType) -> JsonType:
+    def _save_design_from_dataflow(self, dataflow: JsonType, save_as: bool = False) -> JsonType:
         if not self.design_path:
             logging.error("_save_design_from_dataflow called without self.design_path")
             return {
@@ -299,9 +315,15 @@ class RPCMethods:
         dataflow["entryGraph"] = get_toplevel_graph(dataflow)["id"]
 
         try:
-            pipeline = BuildPipeline.kpm_yaml_pipeline(positions_filename=self.design_path.stem)
+            pipeline = self._kpm_pipeline(
+                positions_filename=self.design_path.stem,
+                output_path=self.design_path,
+                save_as=save_as,
+            )
             pipeline.prepare_str([json.dumps(self.specification)], json.dumps(dataflow))
             pipeline.process()
+        except InPlaceSaveException:
+            raise
         except Exception as e:
             return {
                 "type": MessageType.ERROR.value,
@@ -314,48 +336,58 @@ class RPCMethods:
                 "type": MessageType.ERROR.value,
                 "content": "Given dataflow seems to not contain a design",
             }
-
-        out_des, out_pos = cast(
-            tuple[BackendOutputInfo, BackendOutputInfo],
-            ctx.outputs[YamlModuleOutputStage.name],
-        )
-
-        if out_pos is not None:
-            out_pos.save(Path("."))
-
-        def _extract_header(path: Path) -> str:
-            res = ""
-            # The file may not exists if no design file was loaded
-            # In that case there is no header
-            if path.exists():
-                with open(path, "r") as f:
-                    for line in f:
-                        if line.startswith("#"):
-                            res += line
-                        else:
-                            break
-                return res + ("\n" if res else "")
-            return ""
-
-        header = _extract_header(self.design_path)
-        with NamedTemporaryFile("w", dir=".", delete=False) as f:
-            f.write(header)
-            f.write(out_des.content)
-            tmp_path = f.name
-
-        try:
-            os.replace(tmp_path, self.design_path)
-        except Exception:
-            os.unlink(tmp_path)
+        if ctx.top_module.implementation is Implementation.EXTERNAL:
             return {
                 "type": MessageType.ERROR.value,
-                "content": "Failed to save to design file",
+                "content": f"Module '{ctx.top_module.id.name}' describes existing HDL, "
+                "which the GUI only displays",
             }
 
+        try:
+            pipeline.build(OutputDir(self.design_path.parent, self.design_path.parent))
+        except Exception as e:
+            return {
+                "type": MessageType.ERROR.value,
+                "content": f"Failed to save to design file: {e}",
+            }
+
+        nested = [str(path) for path, _ in ctx.outputs[YamlModuleOutputStage.name][2]]
         return {
             "type": MessageType.OK.value,
-            "content": f"Successfully saved changes to file {self.design_path}",
+            "content": f"Successfully saved changes to file {self.design_path}"
+            + (f" and nested modules {', '.join(nested)}" if nested else ""),
         }
+
+    async def _save_and_reload(self, dataflow: JsonType, save_as: bool) -> JsonType:
+        """
+        Save, then load the saved design again, so later saves compare against
+        and write to the files as they are now on disk.
+        """
+        result = self._save_design_from_dataflow(dataflow, save_as=save_as)
+        if result["type"] != MessageType.OK.value:
+            return result
+        assert self.design_path is not None
+        try:
+            pipeline = BuildPipeline.yaml_kpm_spec_pipeline()
+            pipeline.prepare_files(list(self.extra_yamls), self.design_path)
+            pipeline.process()
+            assert pipeline.ctx.top_module is not None
+        except Exception as e:
+            return {
+                "type": MessageType.ERROR.value,
+                "content": f"Saved to {self.design_path}, but failed to reload it: {e}",
+            }
+        self.design = pipeline.ctx.top_module
+        self.loaded_modules = pipeline.ctx.loaded_modules
+        self.positions.update(pipeline.ctx.positions)
+        output = KpmBackend(depth=-1, positions=self.positions).represent(self.design)
+        self.specification = cast(JsonType, pipeline.ctx.outputs[KpmSpecificationOutputStage.name])
+        if self.client is not None:
+            # The GUI must use the new templates and module types, e.g. renamed copies.
+            spec = {"specification": self.specification}
+            await self.client.request("specification_change", spec)
+            await self.client.request("graph_change", {"dataflow": output.dataflow})
+        return result
 
     async def custom_save_design_changes(self, dataflow: JsonType):
         """
@@ -371,22 +403,39 @@ class RPCMethods:
                     "content": "No save location provided",
                 }
 
-        return self._save_design_from_dataflow(dataflow)
+        try:
+            return await self._save_and_reload(dataflow, save_as=False)
+        except InPlaceSaveException as e:
+            if self.client is None:
+                return {"type": MessageType.ERROR.value, "content": str(e)}
+            path = {"name": "file", "type": "text", "default": str(self.design_path)}
+            box = {
+                "title": str(e),
+                "confirmName": "Save as new files",
+                "template": {"designSavePath": path},
+            }
+            await self.client.request(
+                "dialog_template_add", {"name": "SaveAsNewFilesDialog", "box": box}
+            )
+            return await self._save_as(dataflow, "SaveAsNewFilesDialog")
 
     async def custom_save_as_design_changes(self, dataflow: JsonType):
         """
         This procedure is run when the user wants to provide a save location for the design file
         regardless of whether a file is already being worked on.
         """
+        return await self._save_as(dataflow, "DesignSaveDialog")
+
+    async def _save_as(self, dataflow: JsonType, dialog: str) -> JsonType:
         try:
-            await self._prompt_for_path()
+            await self._prompt_for_path(dialog)
         except KpmDialogResponseException:
             return {
                 "type": MessageType.ERROR.value,
                 "content": "No save location provided",
             }
 
-        return self._save_design_from_dataflow(dataflow)
+        return await self._save_and_reload(dataflow, save_as=True)
 
     async def nodes_on_change(self, graph_id: str, nodes: JsonType, **kwargs: Any):
         logging.debug("Reacting to node change event")
@@ -450,7 +499,7 @@ class RPCMethods:
             raise KeyError("Selected IP node doesn't have additional data")
         id = Identifier(**add["full_module_id"])
 
-        pipeline = BuildPipeline.kpm_yaml_pipeline()
+        pipeline = self._kpm_pipeline()
         pipeline.prepare_str([json.dumps(self.specification)], json.dumps(latest_dataflow))
         pipeline.process()
 
@@ -477,17 +526,14 @@ class RPCMethods:
 
         subgraph_id = clicked_node["subgraph"]
 
-        pipeline = BuildPipeline.kpm_yaml_pipeline(target_subgraph=subgraph_id)
+        pipeline = self._kpm_pipeline(target_subgraph=subgraph_id)
         pipeline.prepare_str([json.dumps(self.specification)], json.dumps(latest_dataflow))
         pipeline.process()
 
         ctx = pipeline.ctx
         assert ctx.top_module
 
-        out, _ = cast(
-            tuple[BackendOutputInfo, Optional[BackendOutputInfo]],
-            ctx.outputs[YamlModuleOutputStage.name],
-        )
+        out = cast(BackendOutputInfo, ctx.outputs[YamlModuleOutputStage.name][0])
 
         flow_b64encoded = b64encode(out.content.encode("utf-8")).decode("utf-8")
         return {"type": MessageType.OK.value, "content": flow_b64encoded, "filename": out.filename}
@@ -643,6 +689,8 @@ def _kpm_dataflow_run_handler(
     data: JsonType,
     spec: JsonType,
     build_dir: Path,
+    modules: Iterable[Module] = (),
+    top: Optional[Module] = None,
 ) -> list[str]:
     """Parse information about design from KPM dataflow format into Topwrap's
     internal representation and build the design.
@@ -651,7 +699,9 @@ def _kpm_dataflow_run_handler(
     if not messages["errors"]:
         # TODO: No part or source dir specified here, because the user can't specify it when doing
         # the "run" action from KPM currently.
-        pipeline = BuildPipeline.kpm_sv_pipeline(fuse=True, fuse_part=None, fuse_src_dirs=[])
+        pipeline = BuildPipeline.kpm_sv_pipeline(
+            fuse=True, fuse_part=None, fuse_src_dirs=[], modules=modules, top=top
+        )
         pipeline.run_str([json.dumps(spec)], json.dumps(data), OutputDir(build_dir, build_dir))
 
     return messages["errors"]

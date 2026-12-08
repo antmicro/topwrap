@@ -3,7 +3,7 @@
 
 import logging
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
@@ -53,6 +53,8 @@ class RPCparams:
     extra_yamls: list[Path]
     positions: dict[Identifier, Positions]
     design_path: Optional[Path] = None
+    #: Modules loaded with the design, that the specification was built from
+    loaded_modules: list[Module] = field(default_factory=list)
 
 
 def get_all_graph_nodes(dataflow_json: JsonType) -> List[JsonType]:

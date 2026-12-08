@@ -283,6 +283,8 @@ class IpXactFrontend(Frontend):
             for adHocConnection in des.adHocConnections.adHocConnection:
                 ref_ports = []
                 for port in adHocConnection.portReferences.internalPortReference:
+                    if port.partSelect is not None or port.subPortReference:
+                        raise FrontendParseException("Selected port references are not supported")
                     mod_name = port.componentInstanceRef
                     port_name = port.portRef
                     ir_component = self._find_or_raise(
@@ -301,6 +303,8 @@ class IpXactFrontend(Frontend):
                     ref_ports.append(ReferencedPort(instance=ir_component, io=ir_port))
 
                 for port in adHocConnection.portReferences.externalPortReference:
+                    if port.partSelect is not None or port.subPortReference:
+                        raise FrontendParseException("Selected port references are not supported")
                     port_name = port.portRef
                     ir_component = None
                     ir_port = self._find_or_raise(

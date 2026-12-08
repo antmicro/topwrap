@@ -2,6 +2,11 @@
   "version": "20250623.14",
   "graphs": [
     {
+      "additionalData": {
+        "externals": {
+          "6b56a357-0f50-41de-bd52-4472f63bdc09": "pwm"
+        }
+      },
       "connections": [
         {
           "from": "cb89aedb-6ca7-4788-b764-a381ab649782",

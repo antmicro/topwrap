@@ -2,6 +2,13 @@
   "version": "20250623.14",
   "graphs": [
     {
+      "additionalData": {
+        "externals": {
+          "08dfa64a-8836-47ba-a81f-fa636130d9b2": "ex_in_1",
+          "6ca148d8-1f97-41cd-b707-f1722b9563ca": "ex_out_2",
+          "ac8af749-7dce-4a55-b82f-9ddc23c2c7c7": "ex_out_1"
+        }
+      },
       "connections": [
         {
           "from": "18531140-bfae-4d65-97b2-da04fe73980c",
@@ -183,6 +190,12 @@
       ]
     },
     {
+      "additionalData": {
+        "externals": {
+          "45c3e02e-0f03-4256-bf7c-304f18fafb7d": "cs_out_1",
+          "b35f9144-b235-47c6-b676-7b138b2f8775": "cs_in_1"
+        }
+      },
       "connections": [
         {
           "from": "42cbb52e-2a0d-4b80-bb33-0397876c8a2d",
@@ -381,6 +394,14 @@
       ]
     },
     {
+      "additionalData": {
+        "externals": {
+          "6f1d2811-ed69-420b-b835-f4e77cd7c36e": "cs_s1_int_const_in",
+          "8367daf3-01f1-4a75-acd2-7c442ecc6f3c": "cs_s1_mod_in_1",
+          "c8baaeb6-72db-420f-a96d-91835aea9d82": "cs_s1_int_out_1",
+          "d6fb8930-5af6-40d6-a088-79760cbfd658": "cs_s1_int_out_2"
+        }
+      },
       "connections": [
         {
           "from": "38976602-5329-4ea9-8d8f-c9634ec90859",
@@ -623,6 +644,13 @@
       ]
     },
     {
+      "additionalData": {
+        "externals": {
+          "252c8083-461d-44c7-8056-de93bfc34ee0": "cs_s2_int_in_1",
+          "6c47bb3a-8bed-4e09-9c9a-a59bd1afcf35": "cs_s2_mod_out_1",
+          "c5715e5d-d65a-4fdf-a182-b936a480b2cc": "cs_s2_int_in_2"
+        }
+      },
       "connections": [
         {
           "from": "2eaa8c1a-6cf2-478a-940b-3e49a0d34c63",
@@ -820,6 +848,13 @@
       ]
     },
     {
+      "additionalData": {
+        "externals": {
+          "ce6cf2f4-eef8-4dc0-9cce-ab618f021969": "c_in_2",
+          "d49452e9-337c-4a60-9e60-04412b356ef9": "c_out_1",
+          "e55d65a2-03b3-4a45-b17c-13e12ecb33dc": "c_in_1"
+        }
+      },
       "connections": [
         {
           "from": "bafec115-71c7-4997-9f87-8593635bfb59",

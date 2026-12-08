@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Optional
 
 import pytest
+import topwrap_ipxact_parser as ipxact
 
 from tests.tests_ir.frontend.test_ir_examples import TestIrExamples
 from topwrap.backend.ipxact.backend import IPXACTBackend
@@ -41,6 +42,28 @@ def test_hierarchy_preserves_hdl_implementation(implementation):
     assert modules["top"].implementation is implementation
     assert modules["top"].components[0].module is modules["leaf"]
     assert modules["leaf"].implementation is Implementation.EXTERNAL
+
+
+@pytest.mark.parametrize("internal", [False, True])
+def test_selected_ad_hoc_references_are_rejected(internal):
+    select = ipxact.partSelect()
+    reference = (
+        ipxact.internalPortReferenceType(partSelect=select)
+        if internal
+        else ipxact.externalPortReference(partSelect=select)
+    )
+    references = ipxact.portReferencesType(
+        internalPortReference=[reference] if internal else [],
+        externalPortReference=[] if internal else [reference],
+    )
+    design = ipxact.design(
+        adHocConnections=ipxact.adHocConnections(
+            adHocConnection=[ipxact.adHocConnection(portReferences=references)]
+        )
+    )
+    module = Module(id=Identifier("top"))
+    with pytest.raises(FrontendParseException, match="Selected port references"):
+        IpXactFrontend()._parse_design_adHocConnections(design, module, module)
 
 
 @pytest.mark.parametrize("implementation", list(Implementation))

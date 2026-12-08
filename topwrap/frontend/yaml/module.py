@@ -1,5 +1,6 @@
 # Copyright (c) 2026 Antmicro <www.antmicro.com>
 # SPDX-License-Identifier: Apache-2.0
+import copy
 import logging
 from dataclasses import asdict, replace
 from pathlib import Path
@@ -81,6 +82,7 @@ from topwrap.model.misc import (
 )
 from topwrap.model.module import (
     ClockDomain,
+    GeneratorInvocation,
     Implementation,
     Module,
     ModuleInstance,
@@ -928,10 +930,12 @@ class ModuleDescriptionFrontend:
     ):
         assert desc.structure is not None
         for name, instance in desc.structure.ips.items():
+            generator = None
             if instance.generate is None:
                 child = self._get_module(instance, containing_file)
             else:
                 provider = instance.generate.provider
+                generator = GeneratorInvocation(provider, copy.deepcopy(instance.generate.options))
                 if provider not in self._ip_generators:
                     raise IPGeneratorNotFoundException(
                         f"IP '{name}' uses generator '{provider}', "
@@ -942,7 +946,7 @@ class ModuleDescriptionFrontend:
                     child = self._ip_generators[provider](name, instance.generate.options, base)
                 except IPGeneratorException as error:
                     raise type(error)(f"IP '{name}' (provider '{provider}'): {error}") from error
-            module.add_component(ModuleInstance(name=name, module=child))
+            module.add_component(ModuleInstance(name=name, module=child, generator=generator))
         self._parse_instance_parameters(desc, module)
         for interface, group in (
             (False, desc.structure.connections.ports),
