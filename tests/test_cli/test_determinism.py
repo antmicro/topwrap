@@ -13,7 +13,7 @@ OUTPUTS = ["--verilog", "--fusesoc", "--ipxact", "--diagram", "--specification"]
 # The output directory is appended to each command.
 COMMANDS = {
     "demo": ["generate", "examples/getting_started_demo/project.yaml", *OUTPUTS, "-t"],
-    "wishbone": ["generate", "examples/ir_examples/interconnect/design.yaml", *OUTPUTS, "-t"],
+    "wishbone": ["generate", "examples/ir_examples/interconnect/project.yaml", *OUTPUTS, "-t"],
     "package": [
         "package",
         "examples/getting_started_demo/cores/simple_core_1.v",

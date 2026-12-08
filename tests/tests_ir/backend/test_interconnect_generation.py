@@ -33,7 +33,7 @@ class TestInterconnectGeneration:
     @pytest.mark.parametrize("backend_type", [SystemVerilogBackend, IPXACTBackend])
     def test_nested_interconnects_have_distinct_module_names(self, backend_type):
         child = ModuleDescriptionFrontend().parse_file(
-            Path("examples/ir_examples/interconnect/design.yaml")
+            Path("examples/ir_examples/interconnect/project.yaml")
         )
         child.update_interconnects_from_memory_maps()
         document = yaml.safe_load(ModuleDescriptionBackend().represent(child).description.to_yaml())

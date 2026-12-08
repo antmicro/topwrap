@@ -42,11 +42,11 @@ $(REPO_NAME): $(IPCORE_SOURCES)
 $(FLIST_FILE_SOURCES) $(FLIST_FILE_INCLUDES): $(SCRIPTS_DIR)/gen_flist.py | build
 	python3 $< $(FLIST_FILE_SOURCES) $(FLIST_FILE_INCLUDES)
 
-$(BUILD_DIR)/src/axi_interconnect_example.sv: design.yaml $(FLIST_FILE_SOURCES) $(IPCORE_YAMLS) $(REPO_NAME) | build
+$(BUILD_DIR)/src/axi_interconnect_example.sv: project.yaml $(FLIST_FILE_SOURCES) $(IPCORE_YAMLS) $(REPO_NAME) | build
 	topwrap generate --verilog -t $(BUILD_DIR) $<
 
 $(JSONS): $(REPO_NAME)
-	topwrap generate --specification --diagram -t . design.yaml
+	topwrap generate --specification --diagram -t . project.yaml
 
 repo: $(REPO_NAME)
 

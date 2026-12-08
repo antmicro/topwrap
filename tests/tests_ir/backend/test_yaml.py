@@ -620,11 +620,11 @@ class TestStructuredModuleBackend:
             Path("examples/hierarchy/project.yaml"),
             Path("examples/hdmi/project.yaml"),
             Path("examples/pwm/project.yaml"),
-            Path("examples/ir_examples/inverted/design.yaml"),
-            Path("examples/ir_examples/clocks/design.yaml"),
-            Path("examples/ir_examples/interconnect/design.yaml"),
-            Path("examples/ir_examples/interface/design.yaml"),
-            Path("examples/ir_examples/simple/design.yaml"),
+            Path("examples/ir_examples/inverted/project.yaml"),
+            Path("examples/ir_examples/clocks/project.yaml"),
+            Path("examples/ir_examples/interconnect/project.yaml"),
+            Path("examples/ir_examples/interface/project.yaml"),
+            Path("examples/ir_examples/simple/project.yaml"),
         ],
     )
     def test_examples(self, src: Path):
@@ -1321,24 +1321,24 @@ class TestYamlDeclarationPipeline:
     @pytest.mark.parametrize(
         ["src", "run_make"],
         [
-            (Path("examples/axi_interconnect/design.yaml"), True),
+            (Path("examples/axi_interconnect/project.yaml"), True),
             (Path("examples/constant/project.yaml"), False),
             (Path("examples/design_config/project.yaml"), False),
-            (Path("examples/existing_iface/design.yaml"), True),
+            (Path("examples/existing_iface/project.yaml"), True),
             (Path("examples/getting_started_demo/project.yaml"), True),
             (Path("examples/hdmi/project.yaml"), False),
             (Path("examples/hierarchy/project.yaml"), False),
             (Path("examples/inout/project.yaml"), True),
-            (Path("examples/ipxact/design.yaml"), True),
+            (Path("examples/ipxact/project.yaml"), True),
             (Path("examples/pwm/project.yaml"), False),
             (Path("examples/user_repository/project.yaml"), False),
         ],
     )
     def test_module_declaration_equivalence(
-        self, src: Path, run_make: bool, monkeypatch: pytest.MonkeyPatch
+        self, src: Path, run_make: bool, monkeypatch: pytest.MonkeyPatch, example_copy
     ):
         assert src.exists()
-        monkeypatch.chdir(src.parent)
+        monkeypatch.chdir(example_copy(src.parent))
 
         if run_make:
             subprocess.run("make", check=True)

@@ -40,7 +40,7 @@ def kpm_sources():
 
 @pytest.fixture
 def yaml_sources() -> list[Path]:
-    des_path = Path("tests/data/data_build/design.yaml")
+    des_path = Path("tests/data/data_build/project.yaml")
     desc = ModuleDescription.load(des_path)
     return [des_path] + [p.path for p in desc.all_ips if p.file is not None]
 

@@ -40,7 +40,7 @@ class TestCli:
 
     @pytest.fixture
     def build_design_yaml(self):
-        return Path(self.test_data_path + "data_build/design.yaml")
+        return Path(self.test_data_path + "data_build/project.yaml")
 
     @pytest.fixture
     def getting_started_demo_yaml(self):
@@ -98,20 +98,23 @@ class TestCli:
 
     def test_main_handle_validation_exception(self):
         with pytest.raises(SystemExit) as exc_info:
-            run_cli("generate", "./tests/test_cli/sample_design.yaml", "--verilog")
+            run_cli("generate", "./tests/test_cli/sample_project.yaml", "--verilog")
         assert exc_info.value.code == 1
 
     @pytest.mark.parametrize(
         ("command", "pipeline_factory"),
         [
-            (("generate", "tests/test_cli/sample_design.yaml", "--verilog"), "yaml_sv_pipeline"),
-            (("generate", "tests/test_cli/sample_design.yaml", "--ipxact"), "yaml_ipxact_pipeline"),
+            (("generate", "tests/test_cli/sample_project.yaml", "--verilog"), "yaml_sv_pipeline"),
             (
-                ("generate", "tests/test_cli/sample_design.yaml", "--specification"),
+                ("generate", "tests/test_cli/sample_project.yaml", "--ipxact"),
+                "yaml_ipxact_pipeline",
+            ),
+            (
+                ("generate", "tests/test_cli/sample_project.yaml", "--specification"),
                 "yaml_kpm_spec_pipeline",
             ),
             (
-                ("generate", "tests/test_cli/sample_design.yaml", "--diagram"),
+                ("generate", "tests/test_cli/sample_project.yaml", "--diagram"),
                 "yaml_kpm_flow_pipeline",
             ),
         ],
@@ -325,13 +328,16 @@ class TestCli:
         should_fail: bool,
         should_fail_without_validations: bool,
         monkeypatch: pytest.MonkeyPatch,
+        example_copy,
     ):
         # Prepare AXI cores
-        monkeypatch.chdir("examples/axi_interconnect")
-        subprocess.run(["make"], check=True)
-        monkeypatch.undo()
+        axi = example_copy(Path("examples/axi_interconnect"))
+        subprocess.run(["make"], check=True, cwd=axi)
 
-        monkeypatch.chdir("tests/data/data_yaml/incomplete")
+        incomplete = example_copy(Path("tests/data/data_yaml/incomplete"))
+        config = {"repositories": {"repo": "repo", "axi": str(axi / "axi_example_repo")}}
+        (incomplete / "topwrap.yaml").write_text(yaml.safe_dump(config))
+        monkeypatch.chdir(incomplete)
         # Reload config for the duration of this test
         monkeypatch.setattr("topwrap.config.config", ConfigManager().load())
 
@@ -429,7 +435,7 @@ class TestRepoCli:
                     "--repo",
                     str(repo_path),
                     "generate",
-                    "tests/data/data_build/design.yaml",
+                    "tests/data/data_build/project.yaml",
                     "--specification",
                     "-t",
                     str(tmp_path),
@@ -456,7 +462,7 @@ class TestRepoCli:
                 "repo",
                 "parse",
                 "unknown_repository",
-                "tests/test_cli/sample_design.yaml",
+                "tests/test_cli/sample_project.yaml",
             )
 
         assert exc_info.value.code == 1
@@ -778,7 +784,7 @@ class TestExtractCli:
 
     @pytest.fixture
     def build_design_yaml(self):
-        return Path(self.test_data_path + "data_build/design.yaml")
+        return Path(self.test_data_path + "data_build/project.yaml")
 
     def test_extract(self, build_design_yaml: Path, tmp_path: Path):
         run_cli(
@@ -787,51 +793,47 @@ class TestExtractCli:
         assert Path(tmp_path / "topwrapIP").exists()
 
     @pytest.mark.parametrize(
-        ["example_dir", "example_file", "run_make"],
+        ["example_dir", "run_make"],
         [
-            (Path("examples/axi_interconnect"), "design.yaml", True),
-            (Path("examples/constant"), "project.yaml", False),
-            (Path("examples/design_config"), "project.yaml", False),
-            (Path("examples/existing_iface"), "design.yaml", True),
-            (Path("examples/getting_started_demo"), "project.yaml", True),
-            (Path("examples/hdmi"), "project.yaml", False),
-            (Path("examples/hierarchy"), "project.yaml", False),
-            (Path("examples/inout"), "project.yaml", True),
-            (Path("examples/ipxact"), "design.yaml", True),
-            (Path("examples/memory_map"), "project.yaml", False),
-            (Path("examples/pwm"), "project.yaml", False),
-            (Path("examples/user_repository"), "project.yaml", False),
+            (Path("examples/axi_interconnect"), True),
+            (Path("examples/constant"), False),
+            (Path("examples/design_config"), False),
+            (Path("examples/existing_iface"), True),
+            (Path("examples/getting_started_demo"), True),
+            (Path("examples/hdmi"), False),
+            (Path("examples/hierarchy"), False),
+            (Path("examples/inout"), True),
+            (Path("examples/ipxact"), True),
+            (Path("examples/memory_map"), False),
+            (Path("examples/pwm"), False),
+            (Path("examples/user_repository"), False),
         ],
     )
     def test_examples(
         self,
         example_dir: Path,
-        example_file: str,
         run_make: bool,
         tmp_path: Path,
         monkeypatch: pytest.MonkeyPatch,
+        example_copy,
     ):
-        monkeypatch.chdir(example_dir)
-        assert Path(example_file).exists()
+        monkeypatch.chdir(example_copy(example_dir))
+        assert Path("project.yaml").exists()
 
         if run_make:
-            subprocess.run(["make", "clean"], check=True)
             subprocess.run("make", check=True)
 
         # Reload config for the duration of this test
         monkeypatch.setattr("topwrap.config.config", ConfigManager().load())
 
-        run_cli("extract", "-d", str(example_file), "-b", str(tmp_path), "--output", "topwrapIP")
+        run_cli("extract", "-d", "project.yaml", "-b", str(tmp_path), "--output", "topwrapIP")
         des_front = ModuleDescriptionFrontend()
         ip_front = ModuleDescriptionFrontend()
 
-        orig_des = des_front.parse_file(Path(example_file))
+        orig_des = des_front.parse_file(Path("project.yaml"))
         assert orig_des is not None
 
         new_mod = ip_front.parse_file(tmp_path / "topwrapIP")
         assert new_mod is not None
 
         _compare_modules(orig_des, new_mod, compare_designs=False)
-
-        if run_make:
-            subprocess.run(["make", "clean"], check=True)

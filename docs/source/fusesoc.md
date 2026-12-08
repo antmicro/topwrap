@@ -11,14 +11,14 @@ Topwrap assumes that you're using [Vivado](https://www.xilinx.com/support/downlo
 To enable `.core` file generation, supply `--fusesoc` to `topwrap generate`:
 
 ```bash
-topwrap generate design.yaml --fusesoc
+topwrap generate project.yaml --fusesoc
 ```
 
 If you have any additional directories with HDL sources or constraint files required for synthesis, you can specify them using the repeatable `--sources` option.
 Sources from these directories get appended to the `filesets.rtl.files` entry in the generated FuseSoC `.core` file.
 
 ```bash
-topwrap generate design.yaml --fusesoc --sources ./srcs_v --sources ./srcs_vhd
+topwrap generate project.yaml --fusesoc --sources ./srcs_v --sources ./srcs_vhd
 ```
 
 If you're targeting a specific FPGA chip, you can additionally specify its number using the `--part` option.
@@ -26,7 +26,7 @@ If you're targeting a specific FPGA chip, you can additionally specify its numbe
 The supplied part number is passed to the FuseSoC `.core` file. It is included in the `targets.default.tools.vivado.part` entry, which is then supplied to [Vivado](https://www.xilinx.com/support/download.html) when you run FuseSoC and use the default target. This can be any part number available to your local Vivado installation.
 
 ```bash
-topwrap generate design.yaml --fusesoc --part 'xc7z020clg400-3'
+topwrap generate project.yaml --fusesoc --part 'xc7z020clg400-3'
 ```
 
 Library-backed IPs used by the design are emitted as dependencies of the generated core. FuseSoC therefore includes their own RTL filesets when it builds the design.

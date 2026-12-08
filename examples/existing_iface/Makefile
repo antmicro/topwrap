@@ -18,10 +18,10 @@ $(REPO_NAME): $(IPCORE_SOURCES)
 	topwrap repo init $(REPO_NAME) $(REPO_NAME)
 	topwrap repo parse $(REPO_NAME) $(IPCORE_SOURCES) --frontend systemverilog -e skip
 
-$(BUILD_DIR)/src/existing_iface_example.sv: design.yaml $(REPO_NAME) | build
+$(BUILD_DIR)/src/existing_iface_example.sv: project.yaml $(REPO_NAME) | build
 	topwrap generate --verilog -t $(BUILD_DIR) $<
 
-$(JSONS): design.yaml $(REPO_NAME)
+$(JSONS): project.yaml $(REPO_NAME)
 	topwrap --repo ${REPO_NAME} generate --specification --diagram -t . $<
 
 .PHONY: generate repo

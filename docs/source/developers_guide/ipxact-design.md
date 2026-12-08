@@ -232,7 +232,7 @@ This is easily realisable in IP-XACT because just like our port widths, they als
 
 ### Duality of the design description
 
-The design of the [Simple](./ir-examples.md#simple) example is defined (from the Topwrap's perspective) purely in the `design.yaml` file. This is not so simple in IP-XACT, see [Design structure](#design-structure).
+The design of the [Simple](./ir-examples.md#simple) example is defined (from the Topwrap's perspective) purely in the `project.yaml` file. This is not so simple in IP-XACT, see [Design structure](#design-structure).
 
 The root `signals`, `interfaces` and parameter declarations become the component/IP file. The `structure` section becomes a separate design file, attached to that component as a design instantiation.
 
@@ -240,7 +240,7 @@ The generated top-level component for this example and its design (`top.design.1
 
 Additionally a "design configuration" file is generated that contains additional configuration information for the main design file. Not much is specified there for this example though.
 
-So finally the original `design.yaml` ends up becoming 3 interconnected .xml files in IP-XACT.
+So finally the original `project.yaml` ends up becoming 3 interconnected .xml files in IP-XACT.
 
 ### Connections
 

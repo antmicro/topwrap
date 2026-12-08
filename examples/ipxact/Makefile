@@ -17,10 +17,10 @@ $(REPO): $(SOURCES)
 	touch $(REPO)
 
 $(JSONS): $(REPO)
-	topwrap generate --specification --diagram -t . design.yaml
+	topwrap generate --specification --diagram -t . project.yaml
 
 generate: $(REPO)
-	topwrap generate --verilog design.yaml
+	topwrap generate --verilog project.yaml
 
 clean:
 	rm -f $(JSONS)

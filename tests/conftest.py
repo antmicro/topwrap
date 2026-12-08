@@ -2,6 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import copy
+import shutil
+import subprocess
+from pathlib import Path
 
 import fusesoc.utils
 import pytest
@@ -47,3 +50,22 @@ def _restore_global_config():
     config.force_interface_compliance = force_interface_compliance
     config._clear_cached_repo()
     clear_index_cache()
+
+
+@pytest.fixture
+def example_copy(tmp_path):
+    """Copy the tracked files of an example, so its build neither writes into
+    the repository nor reuses files left by earlier builds."""
+
+    def copy_example(example: Path) -> Path:
+        target = tmp_path / example.name
+        files = subprocess.run(
+            ["git", "ls-files", "-z", str(example)], check=True, capture_output=True, text=True
+        ).stdout
+        for file in filter(None, files.split("\0")):
+            destination = target / Path(file).relative_to(example)
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(file, destination)
+        return target
+
+    return copy_example

@@ -262,7 +262,7 @@ class RPCMethods:
                 "title": "Choose save location",
                 "confirmText": "Save",
                 "template": {
-                    "designSavePath": {"name": "file", "type": "text", "default": "design.yaml"}
+                    "designSavePath": {"name": "file", "type": "text", "default": "project.yaml"}
                 },
             }
         }

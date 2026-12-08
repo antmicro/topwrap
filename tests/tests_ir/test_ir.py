@@ -73,7 +73,7 @@ class TestAddressMaps:
     def test_address_map(self, elaboratable_size: bool):
         frontend = YamlFrontend()
         frontend_output = frontend.parse_files(
-            [Path("tests/data/data_parse/address_maps/design_one_map.yaml")]
+            [Path("tests/data/data_parse/address_maps/one_map.yaml")]
         )
         assert frontend_output.modules[0].implementation is Implementation.GENERATED
         if elaboratable_size:
@@ -97,7 +97,7 @@ class TestAddressMaps:
         frontend = YamlFrontend()
         with caplog.at_level(logging.WARNING):
             frontend_output = frontend.parse_files(
-                [Path("tests/data/data_parse/address_maps/design_invalid_missing_iface.yaml")]
+                [Path("tests/data/data_parse/address_maps/missing_iface.yaml")]
             )
         assert frontend_output.modules[0].implementation is Implementation.GENERATED
         frontend_output.modules[0].update_interconnects_from_memory_maps()
@@ -120,7 +120,7 @@ class TestAddressMaps:
         frontend = YamlFrontend()
         with caplog.at_level(logging.WARNING):
             frontend_output = frontend.parse_files(
-                [Path("tests/data/data_parse/address_maps/design_invalid_invalid_map.yaml")]
+                [Path("tests/data/data_parse/address_maps/invalid_map.yaml")]
             )
         assert frontend_output.modules[0].implementation is Implementation.GENERATED
         frontend_output.modules[0].update_interconnects_from_memory_maps()

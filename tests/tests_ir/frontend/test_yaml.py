@@ -106,12 +106,15 @@ structure:
     @pytest.mark.parametrize(
         ["design", "validator"],
         [
-            (Path("examples/ir_examples/simple/design.yaml"), TestIrExamples.ir_simple),
-            (Path("examples/ir_examples/interface/design.yaml"), TestIrExamples.ir_interface),
-            (Path("examples/ir_examples/hierarchical/design.yaml"), TestIrExamples.ir_hierarchy),
-            (Path("examples/ir_examples/interconnect/design.yaml"), TestIrExamples.ir_interconnect),
-            (Path("examples/ir_examples/inverted/design.yaml"), TestIrExamples.ir_inverted),
-            (Path("examples/ir_examples/clocks/design.yaml"), TestIrExamples.ir_clocks),
+            (Path("examples/ir_examples/simple/project.yaml"), TestIrExamples.ir_simple),
+            (Path("examples/ir_examples/interface/project.yaml"), TestIrExamples.ir_interface),
+            (Path("examples/ir_examples/hierarchical/project.yaml"), TestIrExamples.ir_hierarchy),
+            (
+                Path("examples/ir_examples/interconnect/project.yaml"),
+                TestIrExamples.ir_interconnect,
+            ),
+            (Path("examples/ir_examples/inverted/project.yaml"), TestIrExamples.ir_inverted),
+            (Path("examples/ir_examples/clocks/project.yaml"), TestIrExamples.ir_clocks),
         ],
     )
     def test_ir(self, design: Path, validator: Callable[[Module], None]):
@@ -212,7 +215,7 @@ structure:
         assert [*sub2.connections_with(conns[0][0])] == [conns[0][1]]
 
     def test_prefers_preloaded(self):
-        des = Path("examples/ir_examples/simple/design.yaml")
+        des = Path("examples/ir_examples/simple/project.yaml")
         preloaded = ModuleDescriptionFrontend([lfsr_gen]).parse_file(des)
         fresh = ModuleDescriptionFrontend().parse_file(des)
 
@@ -344,7 +347,7 @@ structure:
         assert calls == [("gen1", {}, base)]
 
     def test_design_file_as_ip(self, tmp_path: Path):
-        sub = Path("examples/ir_examples/simple/design.yaml").resolve()
+        sub = Path("examples/ir_examples/simple/project.yaml").resolve()
         top_path = tmp_path / "top.yaml"
         top_path.write_text(f"""
 id:
@@ -438,7 +441,7 @@ structure:
             ModuleDescriptionFrontend().parse_file(top_path)
 
     def test_design_file_survives_kpm(self, tmp_path: Path):
-        sub = Path("examples/ir_examples/simple/design.yaml").resolve()
+        sub = Path("examples/ir_examples/simple/project.yaml").resolve()
         lfsr = Path("examples/ir_examples/simple/ips/lfsr_gen.yaml").resolve()
         top_path = tmp_path / "top.yaml"
         top_path.write_text(
@@ -1313,7 +1316,7 @@ class TestCombinedYamlFrontend:
     def test_combined(self):
         unrelated_ip = Path("examples/ir_examples/simple/ips/lfsr_gen.yaml")
         related_ip = Path("examples/ir_examples/interconnect/ips/mem.yaml")
-        des = Path("examples/ir_examples/interconnect/design.yaml")
+        des = Path("examples/ir_examples/interconnect/project.yaml")
 
         mods = YamlFrontend().parse_files([unrelated_ip, des, related_ip]).modules
         assert len(mods) == 3
