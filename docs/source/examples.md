@@ -53,7 +53,7 @@ Generate the HDL source:
 make generate
 ```
 
-Extract an [IP description file](description_files.md#ip-description-files) describing the design's top module:
+Extract a [module description file](description_files.md#module-description) describing the design's top module:
 
 ```bash
 make extract
@@ -151,7 +151,7 @@ topwrap gui -d project.yml
 
 Topwrap will load two cores from the `cores` directory, using the interface from the `interfaces` directory.
 
-In the Nodes browser under `IPcore`, two loaded cores: `core1` and `core2`, should be visible.
+The node browser shows the loaded modules `core1` and `core2`.
 
 ## Hierarchy
 
@@ -164,10 +164,10 @@ In the Nodes browser under `IPcore`, two loaded cores: `core1` and `core2`, shou
 
 This example shows how to create a hierarchical design in Topwrap, including a hierarchy that contains IP cores as well as other nested hierarchies.
 
-Check out `project.yaml` to learn how the above design translates to a [design description file](description_files.md)
+See `project.yaml` for the design’s [module description](description_files.md#module-description).
 
 :::{seealso}
-For more information, see the section on [Hierarchies](description_files.md#hierarchies).
+For more information, see the section on [Instances and nested modules](description_files.md#instances-and-nested-modules).
 :::
 
 :::{tip}
@@ -368,7 +368,7 @@ they can be used to generate HDL sources, simulate or generate the bitstream usi
 
 This example is based on the SoC example and it uses memory maps instead of the `subordinates` section in the interconnect.
 The repository contains hand-edited yaml files with the interface size specified for the `wb_uart` module.
-Refer to the [Description Files](description_files.md#design-description) and the [Interconnect Generation](interconnect_gen.md#interconnect_generation) for more information about memory maps.
+Refer to the [Description Files](description_files.md#structure) and the [Interconnect Generation](interconnect_gen.md#interconnect_generation) for more information about memory maps.
 
 
 ## AXI interconnect

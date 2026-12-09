@@ -27,7 +27,6 @@ Frontends that do not support `best_effort` behave as with `strict`.
 ### SystemVerilogFrontend
 
 SystemVerilogFrontend class is used to parse System Verilog and Verilog files.
-It is mainly used for adding modules to a repo, connected by Topwrap in a design.yaml.
 It supports both `strict` and `best_effort` approaches.
 
 The default `strict` approach raises `FrontendParseException` when the parser reports at least one error.
@@ -49,7 +48,7 @@ The current diagnostic classification is:
 Instances of modules passed to the frontend in `modules` are not reported as unknown.
 
 In particular, `best_effort` does not create a valid black-box component for an unknown module instance.
-The containing module can still be returned, but its `design` may be `None` or may not contain the unresolved instance.
+The containing module can still be returned, but its components may not contain the unresolved instance.
 Similarly, syntax recovery can produce a module with missing ports or other incomplete IR.
 Callers using `best_effort` should therefore validate the returned modules, ports, interfaces, designs, and connections before using or storing them.
 
@@ -60,12 +59,13 @@ It is mainly used for getting a design from a GUI.
 
 ### YamlFrontend
 
-YamlFrontend class is used to parse design.yaml and module.yaml files.
-It follows a format specified in [design description](../description_files.md#design-description).
+`YamlFrontend` reads the [module description](../description_files.md#module-description) schema through `ModuleDescriptionFrontend`. The optional `implementation` field defaults to `generated` when `structure` is present, otherwise to `external`. `external` selects existing HDL. Both can contain `structure`.
+File, library and inline instance definitions use the same schema. Parsed GUI positions are returned in `FrontendParseOutput.positions`.
 
 ### IpXactFrontend
 
 IpXactFrontend class is used to parse existing IP-XACT files the same way as SystemVerilogFrontend. Not all tags defined in the 2022 specification are supported.
+An RTL `componentInstantiation` selects `Implementation.EXTERNAL`, even when a hierarchical design is also provided. A design-only component uses `Implementation.GENERATED`.
 This frontend supports parsing `component`, `design` and `abstractionDefinition` root tags. Supported features are:
  - `VLNV`, `parameters`, `ports` and `busInterfaces` in `component` root tag. `views` tag is unused and only one `designConfigurationInstantiation` is supported. Only one `componentInstantiation` tag is supported.
  - `componentInstances`, `adHocConnections` and `interconnections` in `design` root tag.

@@ -5,7 +5,7 @@ Interconnects enable the connection of multiple interfaces in a many-to-many top
 :::{warning}
 Interconnect generation is an experimental feature.
 
-Currently, creating and showing them is not possible in the Topwrap GUI.
+Interconnects are represented by interconnect nodes in the Topwrap GUI.
 :::
 
 Each manager can communicate with any subordinate connected to the interconnect. Every connected subordinate must be assigned a predefined address range, allowing the interconnect to route data based on the address specified by the manager.
@@ -33,61 +33,45 @@ int --> sN[Subordinate 3, 4, 5... <p style="font-size: 0.8em">Address: 0x....</p
 %%sN@{ shape: st-rect }
 ```
 
-In order to generate an interconnect, you have to describe its configuration in the [Design description](description_files.md#design-description) under the `interconnects` key in the following format, as specified below:
-
 ## Format
 
-The `interconnects` key must be a direct descendant of the `design` key in the [Design description](description_files.md#design-description).
+Configure interconnects under `structure.interconnects` in the [module description](description_files.md#structure).
+
+For example, this connects a CPU's Wishbone manager to a memory interface. The referenced instances and their interfaces must be declared in the surrounding design.
 
 ```yaml
-interconnects:
-  {interconnect1_name}:
-    # Specify clock and reset to drive the interconnect with
-    clock: [{ip_name, clk_port_name}]
-    reset: [{ip_name, rst_port_name}]
-    # Alternatively you can specify a connection to an external port of this design:
-    # clock: ext_clk_port_name
-    # reset: ext_rst_port_name
-
-    # Specify the interconnect type.
-    # See the "Supported interconnect types" section below for available types
-    # and their characteristics
-    type: {interconnect_type}
-
-    # custom parameter values for the specific interconnect type
-    parameters:
-      {parameters_name1}: parameters_value1
-      ...
-
-    # specify managers and their interfaces connected to the bus
-    managers:
-      {manager1_name}:
-        - {manager1_interface1_name}
-        ...
-      ...
-
-    # specify subordinates, their interfaces connected to the bus and their bus parameters
-    subordinates:
-      {subordinate1_name}:
-        {subordinate1_interface1_name}:
-          # requests in address range [address, address+size) will be routed to this interface
-          address: {start_address}
-          size: {range_size}
-        ...
-      ...
-
-    # additionally, in addition to the subordinates section, a map from the memory_maps section can be specified
-    # the subordinates is updated with data present in the selected memory map
-    memory_map: {map_name}
-  ...
+structure:
+  interconnects:
+    system_bus:
+      type: Wishbone Round-Robin
+      clock: clk
+      reset: rst
+      # An instance port can also supply either signal: [clock_source, clk_out].
+      params:
+        addr_width: 32
+        data_width: 32
+        granularity: 8
+        features: []
+      managers:
+        cpu: [wb]
+      subordinates:
+        memory:
+          wb:
+            address: 0x00000000
+            size: 0x00001000
+      # Optional: memory_map: system_map
 ```
- - `clock` \- a port that has the clock signal
- - `reset` \- a port that has the reset signal
- - `type` \- a type of interconnect, listed in [Supported interconnect types][#supported-interconnect-types]
- - `parameters` \- a list of parameters specific to the interconnect
- - `managers` \- a list of interfaces used as managers, each ip module can have multiple interfaces connected
- - `subordinates` \- a list of interfaces used as subordinates, each ip module can have multiple interfaces connected. Address and size is specified in bytes.
- - `memory_map` \- the memory map used to update subordinates
+ - `type` \- a type of interconnect, listed in [Supported interconnect types](#supported-interconnect-types)
+ - `clock` \- (optional) the clock source: an external port name or `[instance, port]`
+ - `reset` \- (optional) the reset source: an external port name or `[instance, port]`
+ - `params` \- a dictionary of parameters specific to the interconnect
+ - `managers` \- manager interfaces, keyed by instance name. The value is a list of interface names, or a dictionary keyed by interface name with interconnect-specific manager parameters, such as the AXI `id_width`.
+ - `subordinates` \- subordinate interfaces, keyed by instance name and then by interface name
+   - `address` \- the base byte address of the interface
+   - `size` \- the size of the address range in bytes
+ - `memory_map` \- (optional) the name of a [memory map](description_files.md#memory-maps) in `structure.memory_maps` that supplies subordinate addresses and sizes
+
+Use the enclosing module's name to refer to one of its public interfaces.
 
 ## Supported interconnect types
 
@@ -99,12 +83,12 @@ A round-robin arbiter decides which manager can currently drive the bus.
 
 #### Parameters
 
-##### Subordinate
+##### Interconnect-wide (`params`)
 
 - `addr_width` - bit width of the address line (addresses access `data_width`-sized chunks)
 - `data_width` - bit width of the data line
 - `granularity` - access granularity - the smallest unit of data transfer that the interconnect can transfer. Must be: 8, 16, 32, 64
-- `features` - optional, list of optional wishbone signals, can contain: `err`, `rty`, `stall`, `lock`, `cti`, `bte`
+- `features` - list of enabled optional Wishbone signals. Use `[]` for none. Can contain: `err`, `rty`, `stall`, `lock`, `cti`, `bte`
 
 #### Known limitations
 
@@ -117,13 +101,20 @@ The currently known limitations are:
 
 This interconnect only supports AXI4 interfaces for managers and subordinates.
 Uses [pulp-platform/axi](https://github.com/pulp-platform/axi) as dependency.
-:::{caution}
-{class}`~topwrap.backend.generator.Generator` for SystemVerilog for this interconnect needs plugin mechanism to work, it isn't currently implemented.
-As workaround Topwrap downloads scripts to `$XDG_CACHE_HOME/topwrap/pulp_axi_scripts` or `~/.local/cache/topwrap/pulp_axi_scripts`.
-:::
+The SystemVerilog generator uses the installed `axi_interconnect_generator_plugin` package to generate the interconnect wrapper.
 
 #### Parameters
 - `atop` - `True` or `False`, enables or disables atomic operations
 
 ##### Manager
+
+Use the mapping form of `managers` to supply per-interface options:
+
+```yaml
+managers:
+  cpu:
+    axi:
+      id_width: 4
+```
+
 - `id_width` - bit width of ID signals

@@ -1,6 +1,6 @@
 # Libraries
 
-A library is a directory of [CAPI2](https://fusesoc.readthedocs.io/en/stable/ref/capi2.html) `.core` files that describe IP cores and interface definitions. Topwrap resolves them with FuseSoC, so a library can be a plain local directory or a git repository.
+A library contains [CAPI2](https://fusesoc.readthedocs.io/en/stable/ref/capi2.html) `.core` files that reference module descriptions and interface definitions. Topwrap resolves libraries with FuseSoC. Each library can be a local directory or a git repository.
 
 A library is not laid out by convention: each `.core` file states which of its files Topwrap should read, and what they are.
 
@@ -58,7 +58,7 @@ Each of the listing commands accepts `--design <file>`, which also takes into ac
 
 A `.core` file marks each file it contributes with a `file_type`, which is what tells Topwrap how to read it:
 
-- `topwrapModule` — an [IP description](description_files.md#ip-description-files)
+- `topwrapModule` — a [module description](description_files.md#module-description), with or without `structure`
 - `topwrapInterface` — an [interface definition](description_files.md#interface-definition-files)
 
 Topwrap indexes only these description files; other files listed in a core, such as RTL sources, do not need to be present when the library is indexed.
@@ -78,16 +78,17 @@ filesets:
 
 A single `.core` may contribute any number of modules and interfaces. Files without one of these types are ignored by Topwrap.
 
-The identifier a module or interface is known by comes from the `id:` field of its YAML file. The `.core` name identifies the owning FuseSoC package and may differ, for example when one package provides several Topwrap modules. Generated FuseSoC dependencies use that owning `.core` name.
+Every module and interface definition takes its identifier from the `id:` mapping of its YAML file. Modules with `structure` are loaded and instantiated through the same library mechanism as external HDL cores. The `.core` name identifies the owning FuseSoC package and may differ, for example when one package provides several Topwrap modules. Generated FuseSoC dependencies use that owning `.core` name.
 
 ## Referencing a library module
 
 In a design, `core:` takes the VLNV of a module from any registered library:
 
 ```yaml
-ips:
-  adapter:
-    core: vendor:libdefault:axi_axil_adapter:0.1
+structure:
+  ips:
+    adapter:
+      core: vendor:libdefault:axi_axil_adapter:0.1
 ```
 
 The reference may be partial, and is matched right-aligned onto `vendor:library:name`, so all of these select the same module when unambiguous:
@@ -100,7 +101,7 @@ core: :libdefault:axi_axil_adapter     # an empty field is a wildcard
 
 Spelling out all four fields also constrains the version. A reference that matches nothing, or more than one module, is an error that names the candidates.
 
-`core:` and `file:` are mutually exclusive — each IP instance uses exactly one.
+Each IP instance uses exactly one of `core`, `file` or an inline `module` description.
 
 ## Declaring libraries in a design
 
@@ -112,12 +113,11 @@ config:
     my_cores: ./cores
 ```
 
-Relative paths are resolved against the design file. This is how a design stays self-contained for anyone who checks it out.
-The declaration is scoped to that design operation and does not affect later designs parsed in the same process.
+Relative paths are resolved against the design file. Library declarations apply only to that parse operation.
 
 ## Creating a library core
 
-`topwrap package --lib` writes a CAPI2 `.core` file next to the generated IP description:
+`topwrap package --lib` writes a CAPI2 `.core` file next to the generated module description:
 
 ```text
 cores/widget/
@@ -135,7 +135,7 @@ topwrap package cores/widget/rtl/widget.sv \
 
 This creates `widget.yaml` and `widget.core` in `cores/widget`.
 
-By default, `--frontend-approach strict` stops packaging when the SystemVerilog parser reports an error. Use `--frontend-approach best-effort` to generate an IP description from the content the parser can recover. Check and correct the generated YAML before adding it to a library, as it may be incomplete.
+By default, `--frontend-approach strict` stops packaging when the SystemVerilog parser reports an error. Use `--frontend-approach best-effort` to generate a module description from the content the parser can recover. Check and correct the generated YAML before adding it to a library, as it may be incomplete.
 
 `topwrap package` packages exactly one module. If the given sources define more than one (e.g. a file with internal submodules alongside the top), pass `--top <name>` to select it by name or by its combined `vendor_library_name_version` identifier. Otherwise the command reports every module found and exits with an error.
 

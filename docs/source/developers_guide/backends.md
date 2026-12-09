@@ -3,7 +3,7 @@
 Backend is a class that transforms IR into a specific output format. There are multiple backends:
  - SystemVerilogBackend class generates SystemVerilog top files
  - KpmBackend class generates Pipeline Manager files
- - IpCoreDescriptionBackend and DesignDescriptionBackend classes generate YAML files
+ - ModuleDescriptionBackend generates module-description YAML files
  - IPXACTBackend class generates IP-XACT 2022 files
 
 ## SystemVerilogBackend
@@ -18,8 +18,9 @@ It is mainly used to export a design to the GUI.
 
 ## YAML backends
 
-IpCoreDescriptionBackend and DesignDescriptionBackend classes are used to generate IP core description and design description YAML files, respectively.
-They follow the format specified in [design description](../description_files.md#design-description).
+`ModuleDescriptionBackend` writes the [module description](../description_files.md#module-description) schema. Both generated and external HDL modules can include `structure`.
+External modules save `implementation: external`. Generated modules omit the default.
+Set `include_structure=False` to export only the public declaration, as `topwrap extract` and HDL packaging do. `ModulePositionsBackend` writes the separate GUI positions metadata, referenced through the module's root `positions` field.
 
 ## IPXACTBackend
 

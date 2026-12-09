@@ -43,7 +43,7 @@ There are [official XSLT templates](https://www.accellera.org/downloads/standard
 ### Design structure
 
 The IP-XACT format revolves mainly around "components".
-This is something that is closest to our `IPCoreDescription` class and its respective YAML schema:
+This is something that is closest to our `ModuleDescription` class and its respective YAML schema:
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
@@ -151,7 +151,7 @@ The type and purpose of every such file is marked, e.g: `verilogSource`.
 ```
 
 This concept currently only exists as a `--sources` CLI option for `topwrap generate --fusesoc`, where all recognized HDL and constraint sources are forwarded to the FuseSoC `.core`.
-There is no notion of other file dependencies inside IP Core description YAMLs.
+There is no notion of other file dependencies inside module description YAMLs.
 
 ### Vendor extensions
 
@@ -234,7 +234,7 @@ This is easily realisable in IP-XACT because just like our port widths, they als
 
 The design of the [Simple](./ir-examples.md#simple) example is defined (from the Topwrap's perspective) purely in the `design.yaml` file. This is not so simple in IP-XACT, see [Design structure](#design-structure).
 
-Mostly this means that the "external" section of our design YAML lands in its own component/IP file and the connections and module instances in a separate one that is attached to the component file as a "design instantiation".
+The root `signals`, `interfaces` and parameter declarations become the component/IP file. The `structure` section becomes a separate design file, attached to that component as a design instantiation.
 
 The generated top-level component for this example and its design (`top.design.1.0.xml`) are located inside the `top` directory in the IP-XACT library.
 
@@ -245,7 +245,7 @@ So finally the original `design.yaml` ends up becoming 3 interconnected .xml fil
 ### Connections
 
 Port connections between IP cores, and IP cores and externals are all specified in the XML design file.
-There isn't much special about them, they are represented very similarly to our design description yaml connections:
+They correspond to Topwrap’s `structure.connections` entries:
 
 ```xml
 <ipxact:adHocConnection>
@@ -368,14 +368,14 @@ To use the bus inside a component definition you have to:
 ```yaml
 interfaces:
     io:
-        type: AXI4Stream
+        type: amba.com:AMBA4:AXI4Stream:r0p0_1
         mode: subordinate
         signals:
             in:
                 TDATA: [dat_i, 31, 0]
 ```
 
-This fragment of [Design description](../description_files.md#design-description) would translate to the below IP-XACT description, assuming the `dat_i` signal was previously defined in the ad-hoc ports section.
+This [module description](../description_files.md#module-description) fragment maps to the following IP-XACT description. The `dat_i` signal must also be declared in the ad-hoc ports section.
 
 ```xml
 <ipxact:busInterfaces>
@@ -396,7 +396,7 @@ This fragment of [Design description](../description_files.md#design-description
                     </ipxact:portMap>
                 </ipxact:portMaps>
             </ipxact:abstractionType>
-        <ipxact:abstractionTypes>
+        </ipxact:abstractionTypes>
         <ipxact:target/>
     </ipxact:busInterface>
 </ipxact:busInterfaces>
@@ -404,7 +404,7 @@ This fragment of [Design description](../description_files.md#design-description
 
 The `<ipxact:busInterfaces>` tag is a direct child of the top-level `<ipxact:component>` tag.
 
-[Port slicing](../description_files.md#port-slicing) is supported as well:
+[Port slicing](../description_files.md#signals) is supported as well:
 
 ```xml
 <ipxact:physicalPort>
@@ -421,7 +421,7 @@ The `<ipxact:busInterfaces>` tag is a direct child of the top-level `<ipxact:com
 ### Inout ports
 
 This example contains an external inout port raised from one of the IPs.
-While the [Topwrap syntax](../description_files.md#design-description) for specifying inout ports in a design is a bit awkward, in IP-XACT inout ports are represented just like ports with other directions.
+Both [Topwrap](../description_files.md#structure) and IP-XACT represent inout ports as ordinary ports with direction `inout`.
 
 ### Constant assignments
 
@@ -445,7 +445,7 @@ Additionally, the `tiedValue` can be given by an arithmetic expression that reso
 The hierarchical example features deeply nested hierarchies.
 The purpose of a hierarchical design is to group together into separate levels/modules, connections that could just as well be realised flatly in the top-level.
 
-In Topwrap, all hierarchies are specified in the respective [design description file](../description_files.md#hierarchies) YAML using a special syntax that allows multiple design descriptions to be nested together in a single file.
+Topwrap represents nested modules with the same [IP-core schema](../description_files.md#instances-and-nested-modules): an instance under `structure.ips` references a module file or library core, or supplies an inline `module` description. Each generated module has its own `structure`.
 
 IP-XACT has no notion of any special syntax for hierarchies, because it doesn't need to. Due to the [architecture of design XMLs](#design-structure) being extensions to component XMLs, it's possible to just generate a component+design pair for every hierarchy and connect them just as if they were regular IPs that happen to have a design available alongside them. This is exactly what was done to represent this example.
 
@@ -454,7 +454,7 @@ IP-XACT has no notion of any special syntax for hierarchies, because it doesn't 
 
 This example features the [Interconnect generation](../interconnect_gen.md) functionality of Topwrap.
 
-Specifying interconnects in the Topwrap design description implies dynamic generation of necessary arbiters and bus components during build-time using parameters defined under the interconnect instance key.
+Specifying `structure.interconnects` in a module description implies dynamic generation of necessary arbiters and bus components during build-time using parameters defined under the interconnect instance key.
 
 IP-XACT doesn't support such functionality because it's just a file format and it doesn't necessarily have any dynamic code associated with it.
 

@@ -26,7 +26,7 @@ They can be found in the "Metanode" section.
 
 ## Packaging Verilog sources
 
-The `cores` directory contains two Verilog files, `simple_core_1.v` and `simple_core_2.v`. Topwrap can automatically scan them and create the necessary IP description files using `topwrap package`:
+The `cores` directory contains two Verilog files, `simple_core_1.v` and `simple_core_2.v`. Topwrap can automatically scan them and create the necessary module description files using `topwrap package`:
 
 ```bash
 topwrap package cores/simple_core_1.v --output cores
@@ -45,7 +45,7 @@ The previously parsed source files can be loaded into the GUI with:
 topwrap gui cores/simple_core_1.yaml cores/simple_core_2.yaml
 ```
 
-The loaded IP cores can be found in the IPcore section:
+The loaded modules appear in the node browser:
 
 ```{image} img/side_bar_kpm.png
 ```
@@ -64,10 +64,9 @@ You can save the design using the `Save graph file` option from the menu.
 This will create a [graph JSON format](https://antmicro.github.io/kenning-pipeline-manager/dataflow-format.html) file used by the GUI.
 This is essentially a snapshot of everything that you created in the editor and can be loaded back later.
 
-Alternatively, you can save the design into a [design description](description_files.md#design-description) YAML file by using the `Save file` option from the menu.
-When using this option, in addition to downloading the design YAML file, Topwrap will also create an additional [positions YAML](description_files.md#positions-yaml) file describing the node positions.
-This file, along with a copy of the design YAML, will be saved in a new subdirectory in the directory `topwrap gui` was run from.
-The positions YAML file will be referenced from the saved design YAML file (via the `positions` property), and Topwrap will automatically attempt to load it next time you open the design.
+Use `Save file` to download the design as a [module description](description_files.md#structure) YAML file.
+Topwrap also saves a copy and a [positions YAML](description_files.md#positions-yaml) file in a new subdirectory where `topwrap gui` was run.
+The saved module references the node positions through its `positions` field. Topwrap loads them when you reopen the design.
 
 ### Generating Verilog in the GUI
 
@@ -85,82 +84,33 @@ You can generate Verilog from the design created in the previous section if you 
 
 ### Creating designs
 
-The manual creation of designs requires familiarity with the [Design Description](description_files.md#design-description) format.
+Create a [module description](description_files.md#module-description) for the top module. Its public ports belong in `signals`. The connected instances and their wiring belong in `structure`. Every module, including an inline subsystem, uses this format.
 
-First, include all the IP core files needed in the `ips` section.
-
-```yaml
-ips:
-  simple_core_1:
-    file: cores/simple_core_1.yaml
-  simple_core_2:
-    file: cores/simple_core_2.yaml
-```
-
-Now we can start creating the design by defining connections in the `connections.ports` section. In the demo example, there is only one connection - between `simple_core_1` and `simple_core_2`.
-
-In our design, it is represented like this:
+In the demo, `simple_core_1.z` drives `simple_core_2.a`. Public clock/reset and result ports are connected explicitly:
 
 ```yaml
-connections:
-  ports:
-    simple_core_2:
-      a: [simple_core_1, z]
+id: vendor:libdefault:top:0.1
+signals:
+  in: [rst, clk]
+  out: [Output_y, Output_c]
+structure:
+  ips:
+    simple_core_1: # instance name
+      file: cores/simple_core_1.yaml
+    simple_core_2: # instance name
+      file: cores/simple_core_2.yaml
+  connections:
+    ports:
+      simple_core_1: # instance name
+        clk: clk
+        rst: rst
+      simple_core_2:
+        a: [simple_core_1, z]
+        c: Output_c
+        y: Output_y
 ```
 
-All that is left to do is to declare external ports, like this:
-
-```yaml
-external:
-  ports:
-    in:
-      - rst
-      - clk
-    out:
-      - Output_y
-      - Output_c
-```
-
-Now connect them to IP cores.
-
-```yaml
-connections:
-  ports:
-    simple_core_1:
-      clk: clk
-      rst: rst
-    simple_core_2:
-      a: [simple_core_1, z]
-      c: Output_c
-      y: Output_y
-```
-
-The final design:
-
-```yaml
-ips:
-  simple_core_1:
-    file: cores/simple_core_1.yaml
-  simple_core_2:
-    file: cores/simple_core_2.yaml
-connections:
-  ports:
-    simple_core_1:
-      clk: clk
-      rst: rst
-    simple_core_2:
-      a: [simple_core_1, z]
-      c: Output_c
-      y: Output_y
-external:
-  ports:
-    in:
-      - rst
-      - clk
-    out:
-      - Output_y
-      - Output_c
-```
+The files referenced by `file` use the same schema. Set `implementation: external` when their HDL already exists. The top module omits `implementation` and uses `structure` to describe the wrapper Topwrap generates.
 
 ### Generating Verilog top files
 
@@ -223,11 +173,12 @@ topwrap library list all
 With the library registered, a design can reference a module by name instead of a file path:
 
 ```yaml
-ips:
-  simple_core_1:
-    core: simple_core_1
-  simple_core_2:
-    core: simple_core_2
+structure:
+  ips:
+    simple_core_1:
+      core: simple_core_1
+    simple_core_2:
+      core: simple_core_2
 ```
 
 The main advantage of libraries is sharing: since a library can be a git repository, a set of cores can be published once and reused across as many projects as needed, simply by registering the same URL wherever it is needed, instead of copying files around. In our example you would push the library into a repository and then use it:

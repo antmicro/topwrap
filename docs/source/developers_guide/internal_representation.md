@@ -14,7 +14,7 @@ Topwrap uses a custom object hierarchy, further called "internal representation"
 The `Frontend` based classes converts external formats, such as SystemVerilog, VHDL, KPM or IP-XACT into the IR.
 Complementarily, the `Backend` based classes convert our IR into external formats, such as SystemVerilog, YAML, KPM or IP-XACT.
 
-The reason for separating the logic like this is to be able to easily add support for multiple fronteds and backends formats and make them interchangeable.
+Separating frontends and backends lets each support new formats independently.
 
 ### API interface
 
@@ -36,18 +36,35 @@ The reason for separating the logic like this is to be able to easily add suppor
 
 ## Module
 
-```{eval-rst}
-.. automodule:: topwrap.model.module
-    :members:
-    :show-inheritance:
-    :undoc-members:
-    :member-order: bysource
+`Module` represents both an existing HDL module and a module assembled by Topwrap.
+Its public declarations are ports, interfaces, parameters, clocks and resets. Its internal topology is stored directly in components (`ModuleInstance` objects), connections, interconnects, clock/reset domains and memory maps.
+
+`Module.implementation` uses `Implementation` from `topwrap.model.misc`:
+
+- `EXTERNAL` (the Python constructor default) represents existing HDL. Its internal topology can still be described, but HDL backends do not regenerate its body.
+- `GENERATED` tells Topwrap to emit the module body from its topology. An empty generated module is valid. The implementation flag, rather than the presence of components, selects generation.
+
+For example:
+
+```python
+from topwrap.model.misc import Identifier, Implementation
+from topwrap.model.module import Module, ModuleInstance
+
+leaf = Module(id=Identifier(name="leaf"))
+top = Module(
+    id=Identifier(name="top"),
+    implementation=Implementation.GENERATED,
+    components=[ModuleInstance(name="u", module=leaf)],
+)
 ```
 
-## Design
+`InterfaceDefinition.implementation` uses the same enum, but defaults to `GENERATED`. Set it to `EXTERNAL` when the SystemVerilog interface definition already exists in HDL sources. Module and interface implementation policies are independent.
+
+Module YAML defaults to `implementation: generated` when it has `structure`, otherwise to `implementation: external`. Interface YAML defaults to `implementation: generated`. Use `implementation: external` for existing HDL. Module `structure` can also describe the internals of external modules.
+
 
 ```{eval-rst}
-.. automodule:: topwrap.model.design
+.. automodule:: topwrap.model.module
     :members:
     :show-inheritance:
     :undoc-members:
@@ -69,7 +86,7 @@ The reason for separating the logic like this is to be able to easily add suppor
 ### Port selector
 
 ```{eval-rst}
-.. automodule:: topwrap.model.inference.port
+.. automodule:: topwrap.model.inference.port_selector
     :members:
     :show-inheritance:
     :undoc-members:

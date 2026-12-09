@@ -1,341 +1,127 @@
-# Creating a design
+# YAML descriptions
 
-This chapter explains how to create a design in Topwrap, including a detailed overview of how Topwrap design files are structured.
+## Module description
 
-## Design description
+Topwrap uses one YAML format for module descriptions. A file describes either an IP implemented by existing HDL or a module whose body Topwrap generates from connected instances. Both map to the IR `Module` class and can be instantiated in the same way.
+Filenames such as `project.yaml` and `module.yaml` use this schema.
 
-To create a complete and fully synthesizable design, a design file is needed. It is used for:
+Every module requires an `id`, preferably a full `vendor:library:name:version` string.
+Identifier mappings remain accepted: `name` is required, while `vendor`, `library` and `version` default to `vendor`, `libdefault` and `"0.1"`. Its public declaration uses `signals`, `interfaces`, `parameters`, `clocks`, `resets` and `types`.
+The same string form is accepted for interface-definition and positions-file IDs.
+Exports currently retain the mapping form.
 
-* specifying IP cores and their parameters
-* specifying interconnects
-* describing hierarchies for the project
-* connecting the IPs and hierarchies
-* defining design interfaces and ports
+- `implementation: generated` makes Topwrap emit the module body. It is the default when `structure` is present.
+- `implementation: external` uses existing HDL. It is the default without `structure`. An optional `structure` describes its internals without requesting HDL generation.
 
-You can see example design files in the `examples` directory. The structure of the design file is shown below:
+`structure` contains the instances and connections. Omitting it or setting it to `null` supplies no internal topology. `structure: {}` is valid.
 
-```yaml
-name: {design_name} # optional name of the toplevel
+The optional root fields `config`, `extensions` and `positions` carry build settings, plugin settings and a path to GUI positions. Relative file references and positions paths are resolved against the YAML file containing them. Libraries in `config` are scoped to the parse operation. Their relative paths are also relative to that file.
 
-ips:
-  # specify relations between IPs instance names in the
-  # design yaml and IP cores description YAMLs
-  {ip1_instance_name}:
-    # exactly one of `file`, `core` or `generate` identifies the IP core description
-    file: {resource_path} # see "Resource path syntax" section for more information
-    core: {vlnv}          # a module from a registered library, see "Libraries"
-    generate:             # a module built by a plugin, see below
-      provider: {provider_name}
-      options: {provider_specific_options}
-    parameters:  # specify IP parameter values to be overridden
-      {parameters_name} : {parameters_value}
-      ...
-    clocks:
-      {module_clock_name}: {domain_name}
-    resets:
-      {module_reset_name}: {domain_name}
-  ...
+The `--design` CLI option selects the top module.
 
-connections:
-  ports:
-    # specify the incoming ports connections of an IP named `ip1_name`
-    {ip1_name}:
-      {port1_name} : [{ip2_name}, {port2_name}]
-      # connections between modules can be (bit-wise) inverted
-      {port3_name} : ~[{ip2_name}, {port4_name}]
-      ...
-    # specify the incoming ports connections of a hierarchy named `hier_name`
-    {hier_name}:
-      {port1_name} : [{ip_name}, {port2_name}]
-      ...
-    # specify the external port connections
-    {ip_instance_name}:
-      {port_name} : ext_port_name
-      # connections to external ports can be (bit-wise) inverted
-      {other_port_name} : ~other_ext_port_name
-    ...
-
-  interfaces:
-    # specify the incoming interface connections of the `ip1_name` IP
-    {ip1_name}:
-      {interface1_name} : [{ip2_name}, {interface2_name}]
-      ...
-    # specify the incoming interface connections of the `hier_name` hierarchy
-    {hier_name}:
-      {interface1_name} : [{ip_name}, {interface2_name}]
-      ...
-    # specify the external interface connections
-    {ip_instance_name}:
-      {interface_name} : ext_interface_name
-    ...
-
-interconnects:
-  # see the "Interconnect generation" page for a detailed description of the format
-  ...
-
-clock_domains:
-  default:
-    signal: [{ip_name}, {port_name}]
-  {other_domain_name}:
-    signal: [{ip_name}, {port_name}]
-  {another_domain_name}:
-    signal: {external_port_name}
-  ...
-
-reset_domains:
-  default:
-    signal: [{ip_name}, {port_name}]
-    polarity: active high
-  {other_domain_name}:
-    signal: [{ip_name}, {port_name}]
-    polarity: active low
-  {another_domain_name}:
-    signal: {external_port_name}
-    polarity: active low
-    synchronous_to: default
-  ...
-
-external: # specify the names of external ports and interfaces of the top module
-  ports:
-    out:
-      - name: {ext_port_name}
-        bound: [[dim0_high, dim1_low], ..., [dimN_high, dimN, low]]
-    inout:
-      - [{ip_name/hierarchy_name, port_name}]
-  interfaces:
-    in:
-      - {ext_interface_name}
-    # note that `inout:` is invalid in the interfaces section
-
-hierarchies:
-   # see "Hierarchies" below for a detailed description of the format
-      ...
-
-memory_maps:
-  {memory_map_name}: # this name is referenced in an interconnect
-    {instance_name}: # component instance reference
-      {interface_name1}: # interface of component
-        address: {address1}
-        {additional_parameter_name}: {value_accepted_by_an_interconnect_implementation} # additional parameters for specific interconnects can be specified
-        ...
-      {interface_name2}:
-        address: {address2}
-        size: {size2} # a default size can be overwritten
-    ...
-    {instance_name}: # when an instance has only one interface, it is not required to specify the interface name
-      address: {address1}
-
-config: # override global configuration settings (optional)
-  force_interface_compliance: {true/false}
-  repositories:
-    {repo_name}: {repo_source}
-
-positions: path/to/positions.yaml
-
-extensions: # plugin-specific settings
-    {plugin_setting_scope}: ...
-```
-
-`inout` ports are handled differently than the `in` and `out` ports. When an IP has an inout port or when a hierarchy has an inout port specified in its `external.ports.inout` section, it must be included in the `external.ports.inout` section of the parent design. It is required to specify the name of the IP/hierarchy and the port name that contains it. The name of the external port is identical to the one in the IP core. In case of duplicate names, a suffix `$n` is added (where `n` is a natural number) to the name of the second and subsequent duplicate names. `inout` ports cannot be connected to each other.
-
-The design description YAML format allows for creating hierarchical designs. In order to create a hierarchy, add its name as a key in the `hierarchies` section and describe the hierarchy design "recursively" by using the same keys and values (`ports`, `parameters` etc.) as in the top-level design (see above). Hierarchies can be nested recursively, which means that you can create a hierarchy inside another one.
-
-An IP can also be generated during the build by a [plugin](./developers_guide/plugins.md) providing an IP generator named `provider`, e.g. the Omnibus interconnect generator.
-The meaning of `options` is defined by the provider; paths in them are relative to the design file.
-Using a provider that no loaded plugin offers is an error.
-
-Note that IPs and hierarchies names cannot be duplicated on the same hierarchy level, as each entry in `hierarchies` is treated as equal with entries in `ips`.
-
-Additionally, designs can contain clock and reset domains.
-These domains allow for automatic wiring of clock and reset inputs of IP cores, and performing sanity checks for interface connections.
-Domains reference a port that acts as the source. This may be either a module port (for example from a PLL instance), or an external port.
-
-Additionally, reset domains contain information about the reset signal's polarity and whether it's synchronous to some domain or asynchronous.
-The polarity may be either `active low` or `active high`.
-The synchronicity is specified via the `synchronous_to` key, which can be `null`/omitted if asynchronous, or otherwise specifies the name of a clock domain.
-
-When instantiating IP cores, their clocks and resets can be assigned to domains via the `clocks` and `resets` keys.
-If a domain is not assigned explicitly, the clock/reset signal is implicitly assigned to the corresponding `default` domain.
-
-For reset connections, Topwrap will automatically invert connections between resets of different polarities.
-For resets that don't have the same synchronicity, an error is raised describing the problem.
-
-The `config` option allows the design to override [configuration settings](./config.md#available-config-options) using the same syntax as in the configuration files.
-This includes the list of repositories to load.
-Topwrap pre-parses the design document before fetching repositories, so the settings placed are picked up before the design is evaluated.
-
-The optional `positions` property allows specifying a path to the positions YAML file for this design (see below).
-The specified path, if relative, will be checked both in the directory Topwrap was launched from, and in the directory the design YAML is in.
-If the positions YAML file is present, it will automatically be loaded alongside the design YAML file.
-
-The `extensions` property allows the design to optionally configure settings for any [plugins](./plugins.md) that are loaded.
-These settings are scoped by a label `{plugin_setting_scope}`.
-Every plugin supports zero or more of these setting-scopes.
-How these settings are intrepreted depends on the plugin and should be specified as part of the plugin's own documentation.
-For example, an _imaginary_ plugin that checks the spelling of port names could possibly require these settings:
+The following module description uses the built-in AXI4-Stream definition. Its interface signal mappings also declare the physical ports `valid_i`, `data_i` and `ready_o`.
 
 ```yaml
-extensions:
-  spelling:
-    dictionary: "./path/to/dict.txt"
-```
-
-Here, `spelling` is the setting-scope and the key-value pair `{ dictionary: ... }` is the setting-scope's value.
-
-### Hierarchies
-
-Hierarchies allow for creating designs with subgraphs in them. The subgraphs can contain multiple IP cores and other subgraphs, allowing for the creation of nested designs in Topwrap.
-
-### Format
-
-Hierarchies are specified in the [design description](#design-description). The `hierarchies` key must be a direct descendant of the `design` key.
-
-The format is as follows:
-
-```yaml
-hierarchies:
-  {hierarchy_name_1}:
-     # Design description, see above
-     ...
-```
-
-A more complex example of a hierarchy can be found in the [examples/hierarchy](https://github.com/antmicro/topwrap/tree/main/examples/hierarchy) directory.
-
-## IP description files
-
-The primary purpose of the IP core YAML is to provide the tool with essential metadata and structural information about a specific IP core to facilitate automated SoC assembly.
-It contains information about signals, clock domains, parameterization and interfaces.
-Interfaces are defined as a list of signals and parameters such as `mode` and `type`.
-
-Such a file can be handwritten, or generated from an existing [design description](#design-description) using the `topwrap extract` command, which describes the design's top module as a reusable IP core:
-
-```bash
-topwrap extract --design design.yaml
-```
-
-See the [Constant example](examples.md#constant) for a runnable usage of this command.
-
-:::{warning}
-`topwrap extract` only captures the top module's external signals, interfaces, clocks, resets and parameters - it does not preserve internal hierarchy.
-If the design's top module is itself composed of sub-instances (via `hierarchies`/`ips`), that internal composition (instances, sub-hierarchies, internal connections) is not included in the generated IP description; the design is reduced to a single black-box IP core described only by what's externally visible.
-If you need to preserve the internal structure, use the [design description](#design-description) format instead (the input to `topwrap generate`), which does capture instances and connections.
-:::
-
-The example below presents an example IP YAML core description file.
-
-```yaml
-id:
-  library: libdefault
-  name: axi4_to_ahb
-  vendor: vendor
+id: example.com:peripherals:stream_receiver:1.0
+implementation: external
 
 parameters:
-  RESET_ADDRESS: 32'h80000000
+  DATA_WIDTH: 32
 
 signals:
   in:
     - sys_clk
     - sys_rst
-    - name: core_id
-      bound: [3, 0]
-      default: 0
-    - name: wb_req
-      type: wb_req_t
   out:
-    - core_halted
-    - name: wb_resp
-      type: wb_resp_t
-
-interfaces:
-  ifu_axi:
-    type:
-      name: AXI4
-      vendor: vendor
-      library: libdefault
-    mode: manager
-    # the size field in manager mode is unused by topwrap
-    parameters:
-      DATA_WIDTH: 64
-      ID_WIDTH: 2
-    signals:
-      out:
-        bready: ifu_bready
-        awaddr: ifu_awaddr
-        # ... remainder of AXI signals ...
-      in:
-        awready: ifu_awready
-        rdata: ifu_rdata
-        # ... remainder of AXI signals ...
-  iface1_wb:
-    type: wishbone
-    mode: subordinate
-    parameters:
-      DATA_WIDTH: 32
-    size: 0xFFFF # the size field in subordinate mode is optional
-    signals:
-      # wishbone signals
-      addr:
-        path: wb_req.addr
+    - name: data_out
+      bound: [DATA_WIDTH-1, 0]
+    - name: status
+      type: status_t
 
 types:
-  wb_req_t:
+  status_t:
     members:
-      - name: cyc
+      - name: overflow
         type: [0, 0]
-      - name: addr
-        type: ...
-      ...
-  wb_resp_t:
-    members:
-      ...
+      - name: count
+        type: [7, 0]
 
-extensions: ...
+clocks:
+  clk:
+    signal: sys_clk
+resets:
+  rst:
+    signal: sys_rst
+    polarity: active high
+    synchronous_to: clk
+
+interfaces:
+  input_stream:
+    type: antmicro.com:topwrap-interfaces:axi4stream:0.1
+    mode: subordinate
+    clock: clk
+    reset: rst
+    parameters:
+      TDATA_WIDTH: DATA_WIDTH
+    signals:
+      in:
+        tvalid: valid_i
+        tdata: [data_i, DATA_WIDTH-1, 0]
+      out:
+        tready: ready_o
 ```
 
 ### File format explanation
 
-- `id` \- identification of the Core. An instance of [Identifier IR class](/developers_guide/internal_representation.md#internal-representation)
+- `id` \- a full VLNV string or a mapping describing the [Identifier IR class](/developers_guide/internal_representation.md#internal-representation). Mapping fields:
   - `library` \- by default `libdefault`
   - `vendor` \- by default `vendor`
-  - `name` \- same as the name in the HDL file
-- `parameters` \- a dictionary with IP core parameters
+  - `name` \- name of the module or interface definition
+  - `version` \- by default `0.1`
+- `parameters` \- a dictionary of parameter declarations and default values. Overrides for a particular instance belong under `structure.ips.<instance>.parameters`.
+- `implementation` \- optional `generated` or `external`. It defaults to `generated` when `structure` is present, otherwise to `external`.
 - `signals` \- contains the names of signals used in the module ports
   - `out` \- a list of signals that are in the output direction
   - `in` \- a list of signals that are in the input direction
   - `inout` \- a list of signals that can be both input and output, similar to an `inout` port in Verilog
-- `interfaces` \- a list of interfaces
-  - `type` \- the [ID](/developers_guide/internal_representation.md#internal-representation) of the interface definition that is used for that interface. See the [Interface Definition YAML](#interface-definition-files).
-  - `mode` \- `manager`, `subordinate` or `unspecified`. When generating ports, the mode is used to determine the direction of the port. `unspecified` behaves the same as `manager`. When doing inference, all newly created interfaces have their `type` set to `unspecified`.
-  - `size` \- the optional field that is only used when `mode` is `subordinate`, it is used when there is an instance of this module specified in `address_maps` in the design YAML.
-  - `signals` \- a list of signals mapped to ports. Signals from the interface definition need to be mapped to ports in the HDL module.
+- `interfaces` \- a dictionary of interface instances keyed by name
+  - `type` \- the interface definition as `vendor:library:name:version`. An omitted version defaults to `0.1`. An identifier mapping is also accepted. See the [Interface Definition YAML](#interface-definition-files).
+  - `mode` \- `manager`, `subordinate` or `unspecified`. When generating ports, the mode is used to determine the direction of the port. `unspecified` uses the signal directions of that mode in the interface definition, which default to those of `manager`. Interface inference chooses the mode according to its inference configuration. It does not change the definition `type`.
+  - `size` \- optional size for a subordinate interface referenced by `structure.memory_maps`.
+  - `signals` \- mappings grouped under `in`, `out` and `inout`. Each key is a signal in the interface definition and each value describes its physical port or port selection. A `null` value realizes the signal as a native interface signal.
   - `clock` \- (optional) name of the clock input this interface is synchronous to.
   - `reset` \- (optional) name of the reset input for this interface.
   - `parameters` \- (optional) values for parameters (described in [Interface Definition YAML](#interface-definition-files)) for this interface instance
 - `types` \- structure type definitions used by signals (described below in more detail)
   - `members` \- member fields of a struct type.
-- `extensions` \- plugin specific settings, has the same meaning as the `extensions`-property in [design files](#design-description).
+- `clocks` \- (optional) clock inputs keyed by name. `signal` names the port carrying the clock. See [Clock and reset inputs](#clock-and-reset-inputs).
+- `resets` \- (optional) reset inputs keyed by name
+  - `signal` \- the port carrying the reset
+  - `polarity` \- `active high` or `active low`
+  - `synchronous_to` \- the clock input this reset is synchronous to, or `null` for an asynchronous reset
+- `config` \- (optional) build settings, using the keys of the [configuration file](config.md#available-config-options). Relative library paths are resolved against this YAML file.
+- `positions` \- (optional) path to a [positions YAML](#positions-yaml) file with GUI node positions, relative to this YAML file.
+- `extensions` \- an optional dictionary of plugin settings, keyed by plugin scope.
+- `structure` \- (optional) the module's internals: instances of other IP cores (`ips`), port and interface `connections`, `interconnects`, clock and reset domains, and `memory_maps`. A generated module emits its body from it. See [Structure](#structure).
 
-Interfaces can also specify which clock and reset input of the IP core they use.
-This is done via the optional `clock` and `reset` keys, which specify the name of the input (see below).
-
-When connecting interfaces that have clock inputs assigned on both sides of the connection, Topwrap will automatically perform sanity checks, and report errors for connections between interfaces that belong to different clock domains.
+When both connected interfaces have clock inputs assigned, Topwrap checks for clock-domain mismatches.
 
 ### Signals
 
 Each signal (for both port and interface definitions) can be specified in one of two formats.
 
-#### New signal format
+#### Signal objects
 
 The signal is defined by a YAML object, with the following properties:
 
  - `name` (optional) - the name of the signal.
  - `bound` (optional) - the bounds of the signal. The signal can be multidimensional.
- - `slice` (optional) - the bounds of the slice bit range (only applicable to interface definitions).
+ - `slice` (optional) - the bounds of the slice bit range (only applicable to signal mappings in an IP-core interface instance).
  - `default` (optional) - default value to assign to this port if nothing is connected to it, applicable only to input ports.
  - `type` (optional) - the name of the type (defined in the `types` section) used for this signal
  - `path` (optional) - the path to a field to use as the source for this signal
 
-A signal must have either a `name` or a `path` specified, but not both at once.
+A signal must specify at least one of `name` or `path`. Use `name` for a port and `path` for a port selection. If both are supplied, the current parser uses `name`.
 
 Additionally, `path` may only be specified for interface signals.
 For example, a path of `some_port.some_field` describes a signal that uses a subfield of a port.
@@ -360,22 +146,20 @@ Example interface signal definitions using this format:
 
 ```yaml
 interfaces:
-    foo:
-        type: AXIStream
-        mode: subordinate
-        signals:
-            in:
-                BAR:
-                    name: bar
-                    slice: [47, 16]
-                ...
-                BAZ:
-                    name: BAZ
-                QUX:
-                    path: some_struct_port.qux
+  input_stream:
+    type: antmicro.com:topwrap-interfaces:axi4stream:0.1
+    mode: subordinate
+    signals:
+      in:
+        tdata:
+          name: data_bus
+          bound: [63, 0]
+          slice: [47, 16]
+        tvalid:
+          path: request.valid
 ```
 
-#### Old signal format
+#### Signal shorthand
 
 The signal is defined by either:
 
@@ -395,19 +179,23 @@ The signal is defined by either:
            - [foo, 31, 0]
    ```
 
- - an array consisting of the name, the bounds of the bit range, and the bounds of the slice bit range (only applicable to interface definitions):
+ - an array consisting of the name, the bounds of the bit range, and the bounds of the slice bit range (only applicable to signal mappings in an IP-core interface instance):
 
    ```yaml
-   signals:
-       in:
-           TDATA: [foo, 63, 0, 47, 16]
+   interfaces:
+       stream:
+           type: antmicro.com:topwrap-interfaces:axi4stream:0.1
+           mode: subordinate
+           signals:
+               in:
+                   tdata: [foo, 63, 0, 47, 16]
    ```
 
 As an example, this is the description of ports in the `Clock Crossing` IP:
 
 ```yaml
 # file: clock_crossing.yaml
-name: cdc_flag
+id: example.com:demo:cdc_flag:1.0
 signals:
     in:
         - clkA
@@ -417,9 +205,9 @@ signals:
         - B
 ```
 
-#### Types
+### Types
 
-IP core YAML files may additionally describe types used by the module's ports in a dedicated section.
+Module YAML files may additionally describe types used by the module's ports in a dedicated section.
 This is primarily intended to support modules using structure ports.
 
 Each named type is defined in the `types` section:
@@ -461,87 +249,9 @@ types:
       ...
 ```
 
-### Differences between the IP and design formats
-
-The following information is present in the design format, but not in the IP format:
-
-  - `ips`, `hierarchies`, `connections` and `interconnects` and `memory_maps`
-  - `config`
-  - `positions`
-
-The following information is present in the IP format, but not in the design format:
-
-  - `parameters`
-  - `types`
-
-The mapping between other sections is as follows:
-
-  - `external/ports` corresponds to `signals`
-  - `external/interfaes` corresponds to `interfaces`
-  - `clock_domains`/`reset_domains` corresponds to `clocks`/`resets`
-  - VLNV fields (`vendor`, `library`, `name`, `versions`) are packaged into `id`
-
-Note that in the IP format, the name of the clock/reset signal is specified inside the `clocks` field and not as a separate port. The same applies to reset specification.
-
-### Interface definitions
-
-The purpose of the interface YAML file is to store information about interface definitions. These definitions are used for inferring ports to interface instances. It contains the id of the interface, which is used to reference the definition from the IP core YAML file.
-The YAML file separates `signals` into those that are required for a list of ports to be interpreted as this interface and optional signals that, if present, are inferred into a single interface instance.
-
-Regular expressions are used to find ports in the HDL module that correspond to the signals in the interface definition.
-
-```yaml
-id
-  library: libdefault
-  name: wishbone
-  vendor: vendor
-signals:
-    required:
-        out:
-            cyc: cyc
-            stb: stb
-        in:
-            ack: ack
-    optional:
-        out:
-            dat_w: dat_(w|mosi)|mosi
-            adr: adr
-            tgd_w: tgd_w
-            lock: lock
-            sel: sel
-            tga: tga
-            tgc: tgc
-            we: we
-            cti: cti
-            bte: bte
-        in:
-            dat_r: dat_(r|miso)|miso
-            tgd_r: tgd_r
-            stall: stall
-            err: err
-            rty: rty
-```
-File format explanation:
-
-- `id` \- identification of the interface. An instance of [Identifier IR class](developers_guide/internal_representation.html#topwrap.model.misc.Identifier)
-  - `library` \- by default `libdefault`
-  - `vendor` \- by default `vendor`
-  - `name` \- same as the name in the HDL file
-- `signals` \- contains the names of signals with regular expressions that are used in the ports of Modules.
-  - `required` \- contains signals that must be present in the list of ports in the module
-  - `optional` \- contains signals that are connected to the interface instance when present in the list of ports in the module
-    - `out` \- a list of signals that are in the output direction
-    - `in` \- a list of signals that are in the input direction
-    - `inout` \- a list of signals that can be both the input and the output, similar to an `inout` port in Verilog
-
-Interfaces can also specify which clock and reset input of the IP core they use.
-This is done via the optional `clock` and `reset` keys, which specify the name of the input (see below).
-
-When connecting interfaces that have clock inputs assigned on both sides of the connection, Topwrap will automatically perform sanity checks, and report errors for connections between interfaces that belong to different clock domains.
-
 ### Parameterization
 
-Port widths don't have to be hardcoded, as parameters can describe an IP core in a generic way, and values specified in IP core YAMLs can be overridden in a design description file (see [Design description](description_files.md#design-description)).
+Use parameters to define configurable port widths. Override defaults for each instance in `structure.ips.<instance>.parameters`.
 
 ```yaml
 parameters:
@@ -553,7 +263,7 @@ parameters:
 
 interfaces:
     s_axis:
-        type: AXI4Stream
+        type: antmicro.com:topwrap-interfaces:axi4stream:0.1
         mode: subordinate
         parameters:
           TID_WIDTH: ID_WIDTH
@@ -562,30 +272,49 @@ interfaces:
           TUSER_WIDTH: USER_WIDTH
         signals:
             in:
-                TDATA: s_axis_tdata
-                TKEEP: s_axis_tkeep
+                tdata: s_axis_tdata
+                tkeep: s_axis_tkeep
                 ...
-                TID: s_axis_tid
-                TDEST: s_axis_tdest
-                TUSER: s_axis_tuser
+                tid: s_axis_tid
+                tdest: s_axis_tdest
+                tuser: s_axis_tuser
 signals:
-  out:
-    - name: other_dat_out
+  in:
+    - name: other_dat_in
       bound: [DATA_WIDTH-1, 0]
       default: 0
 ```
 
-The parameter values can be integers or math expressions.
+Parameter values may be integers, expression strings, `null` (no default), or objects containing `value` and `width` for explicitly sized values. For example:
+
+```yaml
+parameters:
+  COUNT: 8
+  LIMIT: COUNT-1
+  REQUIRED_VALUE: null
+  RESET_VALUE:
+    value: 255
+    width: 8
+```
+
+These forms are also accepted for interface parameter values and instance overrides. Use a concrete value when overriding a parameter.
 
 ### Clock and reset inputs
 
 IPs can define clock and reset inputs, which allow for automatic connections to clock/reset domains within a design.
 Each clock/reset specifies a port that is used for it.
-Additionally, reset inputs specify polarity and synchronicity similarly to reset domains in the design description.
+Additionally, reset inputs specify polarity and synchronicity similarly to `structure.reset_domains`.
 
 Example clock and reset definition:
 
 ```yaml
+signals:
+  in:
+    - some_clock_port
+    - some_other_clock_port
+    - some_reset_port
+    - some_other_reset_port
+
 # Two independent clocks
 clocks:
   some_clock:
@@ -606,21 +335,209 @@ resets:
 ```
 
 In both cases, the `signal` key defines which of the module's ports belongs to this clock/reset.
-The `polarity` and `synchronous_to` keys are the same as the ones in the design description, with one difference: in IP cores `synchronous_to` references a clock input, not a clock domain.
+The `polarity` and `synchronous_to` keys are the same as the ones in `structure.reset_domains`, with one difference: in IP cores `synchronous_to` references a clock input, not a clock domain.
+
+## Structure
+
+`structure` is an optional field of the [module description](#module-description). It describes the module's internals:
+
+- `ips` \- instances of referenced or inline module descriptions
+- `connections`
+  - `ports` \- port connections, inversions and constant assignments
+  - `interfaces` \- connections between interface instances
+- `interconnects` \- [interconnect generation](interconnect_gen.md) requests
+- `clock_domains` \- clock sources used by instances inside the module
+- `reset_domains` \- reset sources, polarity and clock-domain synchronicity
+- `memory_maps` \- named address maps referenced by interconnects
+
+Public ports and interfaces are declared at the root, using the same fields as an external HDL core.
+Their types and widths are explicit. They are not inferred from internal connections.
+
+```yaml
+id: example.com:demo:wrapper:1.0
+parameters:
+  WIDTH: 8
+signals:
+  in:
+    - clk
+    - name: data
+      bound: [WIDTH-1, 0]
+  out:
+    - name: result
+      bound: [WIDTH-1, 0]
+structure:
+  ips:
+    worker: # instance name
+      file: cores/worker.yaml
+      parameters:
+        WIDTH: WIDTH
+  connections:
+    ports:
+      worker: # instance name
+        clk: clk
+        data: data
+        result: result
+```
+
+`parameters` at the root declares module parameters and their defaults.
+`structure.ips.worker.parameters` supplies values for that particular instance, and may refer to parameters of the enclosing module.
+
+### Instances and nested modules
+
+Each `ips` entry is keyed by an instance name and has exactly one source:
+
+- `file` \- a [resource path](#resource-path-syntax) to another module description
+- `core` \- the full or partial VLNV of a module in a registered [library](libraries.md)
+- `module` \- an inline module description using the same schema, including its own `id`
+- `generate` \- a plugin generator
+  - `provider` \- the generator name
+  - `options` \- (optional) provider-specific settings
+
+An entry may also contain:
+
+- `parameters` \- (optional) parameter values for this instance, keyed by parameter name. They may refer to parameters of the enclosing module.
+- `clocks` \- (optional) the clock domain for each clock input of the instance, keyed by clock name. See [Clock and reset domains](#clock-and-reset-domains).
+- `resets` \- (optional) the reset domain for each reset input of the instance, keyed by reset name
+
+Generators receive the instance name, options and the containing YAML file’s directory.
+The provider must be supplied by a loaded plugin.
+
+For example, this wrapper contains an inline leaf declaration:
+
+```yaml
+id: example.com:demo:wrapper:1.0
+signals:
+  in: [clk]
+structure:
+  ips:
+    worker:
+      module:
+        id: example.com:demo:worker:1.0
+        signals:
+          in: [clk]
+  connections:
+    ports:
+      worker:
+        clk: clk
+```
+
+An inline module can itself contain `structure` and further instances. Instance names and module IDs are distinct: the dictionary key identifies the instance, while `module.id` identifies its definition.
+
+Referencing the same file more than once shares one module definition. Instance parameters and clock/reset assignments remain independent. Recursive file references and recursive YAML aliases are rejected.
+
+### Connections
+
+A connection is stored under an instance and its port or interface name.
+Its value is one of:
+
+- An external port/interface name, such as `clk`.
+- A pair `[instance, port_or_interface]` referencing another instance.
+- For ports, an integer or `{value: expression}` for a constant or parameter expression.
+
+Port references may select fields and constant bit ranges, for example `"request.address[7:0]"` for a public port or `[producer, "data[7:0]"]` for an instance port.
+
+```yaml
+structure:
+  connections:
+    ports:
+      worker:
+        enable: 1
+        reset_vector: {value: "32'h80000000"}
+        data: "data[7:0]"
+        clk: "~clk"
+    interfaces:
+      consumer:
+        bus: [producer, bus]
+```
+
+This is a structure fragment. The enclosing module must declare the referenced instances and public IO. Prefix a port reference with `~` to invert it. Quote an inverted pair, for example `"~[producer, flag]"`. Interface connections and constant assignments cannot be inverted. `{value: ...}` distinguishes an expression from an external port name, including expressions containing only an identifier.
+
+`inout` ports use ordinary public declarations and explicit port connections.
+External and instance port names need not match. Declare distinct external names when exposing several instance ports with the same name.
+
+Unknown ports, interfaces, instances and parameter overrides are reported as errors.
+
+### Clock and reset domains
+
+Root `clocks` and `resets` describe the module's public clock/reset inputs.
+`structure.clock_domains` and `structure.reset_domains` describe sources used to wire its internal instances. These are separate roles.
+
+```yaml
+structure:
+  clock_domains:
+    default:
+      signal: clk
+    peripheral:
+      signal: [pll, peripheral_clk]
+  reset_domains:
+    default:
+      signal: rst_n
+      polarity: active low
+      synchronous_to: default
+  ips:
+    worker:
+      file: cores/worker.yaml
+      clocks: {clk: peripheral}
+      resets: {rst: default}
+```
+
+- `clock_domains` \- clock domains keyed by domain name
+  - `signal` \- the clock source: an external port name, `[instance, port]`, or `null` for an undriven domain
+- `reset_domains` \- reset domains keyed by domain name
+  - `signal` \- the reset source, in the same form as for a clock domain
+  - `polarity` \- `active high` or `active low`
+  - `synchronous_to` \- (optional) the clock domain this reset is synchronous to. Omit it or use `null` for an asynchronous reset.
+
+Instance clock and reset inputs not listed in `clocks` or `resets` use the domain named `default`. An input whose domain does not exist, or whose domain has `signal: null`, is left unconnected with a warning. Topwrap inserts inversion when reset polarities differ and checks domain compatibility. It does not insert clock-domain crossing or reset synchronizer hardware.
+
+### Memory maps
+
+A memory map assigns byte addresses to the subordinate interfaces on an interconnect.
+Maps are named and defined in `structure.memory_maps`. An interconnect selects one by name with its `memory_map` field.
+Each entry is keyed by an instance name and, when the instance has several interfaces, by the interface name.
+
+```yaml
+structure:
+  interconnects:
+    wishbone_interconnect:
+      type: Wishbone Round-Robin
+      memory_map: system # name of a map below
+  memory_maps:
+    system: # map name
+      memory: # instance name
+        bus: # interface of memory
+          address: 0x00000000
+          params:
+            size: 0x1000
+      registers: # instance with a single interface
+        address: 0x00010000
+```
+
+- `memory_maps` \- a dictionary of memory maps keyed by map name
+  - `<instance>` \- an entry for an instance in `structure.ips`. Its value is either an address entry, when the instance has a single interface, or a dictionary of address entries keyed by interface name.
+- Address entry:
+  - `address` \- the base byte address of the interface
+  - `params` \- (optional) subordinate settings for this interface
+    - `size` \- the size of the address range in bytes. Overrides the interface's default `size`.
+
+### Saving and extracting modules
+
+The YAML backend preserves public declarations, implementation structure, parameter overrides, domain assignments, interconnects, address maps, configuration and extensions.
+Referenced module files remain references. Inline definitions remain inline. GUI saves may also write a positions file and reference it through root `positions`.
+
+`topwrap extract --design project.yaml` deliberately emits only the public declaration as an external module description. HDL packaging likewise describes the existing HDL.
+These outputs use the same schema with `implementation: external` and `structure` omitted.
 
 ## Interface definition files
 
-The purpose of the interface definition YAML file is to store information about an interface: it's signals and their directions, whether they're optional, default values, etc.
+The purpose of the interface definition YAML file is to store information about an interface: its signals and their directions, whether they're optional, default values, etc.
 The signals also contain regex patterns used for matching them up to module ports during interface inference.
 
 Example of a (simplified) definition of the Wishbone interface:
 
 ```yaml
 
-id:
-  name: wishbone
-  library: libdefault
-  vendor: vendor
+id: example.com:demo:wishbone:1.0
 
 parameters:
   GRANULARITY: 8
@@ -678,19 +595,17 @@ signals:
 File format explanation:
 
 - `id` - identifier of the interface
-- `implementation` - (optional) `external` when the SystemVerilog `interface` construct of this definition already exists in HDL sources, e.g. when the definition was parsed from them. Topwrap then only uses it and never emits it. By default, Topwrap generates the `interface` construct whenever a module uses the interface natively.
+- `implementation` - (optional) `external` when the SystemVerilog `interface` construct of this definition already exists in HDL sources, e.g. when the definition was parsed from them. Topwrap then only uses it and never emits it. Omit the field, or set `implementation: generated`, to let Topwrap generate the `interface` construct whenever a module uses the interface natively.
 - `parameters` - dictionary of parameter names and their default values. Those can be used to allow Interfaces to have e.g. adjustable size data signals
 - `signals` - dictionary of signals that this interface is comprised of; each item's key is the signal name, and the value is an object with the following keys:
   - `pattern` - the regex pattern used for matching signals to ports during interface inference
-  - `manager` - (optional) the signal direction and whether it's optional or required in the manager mode of the interface
-  - `subordinate` - (optional) the signal direction and whether it's optional or required in the subordinate mode of the interface
-  - `unspecified` - (optional) the signal direction and whether it's optional or required in the unspecified mode of the interface
+  - `modes` - a non-empty dictionary whose keys are `manager`, `subordinate` or `unspecified`. Each value specifies the direction and whether the signal is required in that mode, for example `modes: {manager: [out, required]}`
   - `default` - (optional) the value assigned to the signal if the other side does not contain the signal
   - `bound` - (optional) bounds of the signal (can be parameterized)
 
 For each mode specification, the first value is one of `in`, `out` or `inout`, and the second value is one of `required`, `optional`.
 
-At least one of `manager`, `subordinate` or `unspecified` must be specified for each signal.
+At least one of `manager`, `subordinate` or `unspecified` must be specified inside `modes` for each signal.
 
 If only one of `manager` or `subordinate` is specified, the other is inferred as having an opposite direction and the same optionality.
 Explicitly specifying both `manager` and `subordinate` allows for specifying the same direction and/or different optionality.
@@ -710,21 +625,23 @@ This feature is controlled by the `--iface-compliance` CLI flag or the `force_in
 
 Fields specified in the YAML file as a "resource path" support extended functionality and have their own specific syntax.
 
-This field type is used for example in the [Design Description](#design-description) for specifying an IP Core description location:
+This field type is used for example in a [module description](#module-description) for specifying a module description location:
 
 ```yaml
-ips:
-  ip_inst_name:
-    file: {resource path}
+structure:
+  ips:
+    ip_inst_name:
+      file: {resource path}
 ...
 ```
 
 A value with no scheme is a filesystem path, resolved relative to the YAML file it appears in:
 
 ```yaml
-ips:
-  ip_inst_name:
-    file: ./my_directory/core.yaml
+structure:
+  ips:
+    ip_inst_name:
+      file: ./my_directory/core.yaml
 ```
 
 To reach anything else, prefix the value with a scheme:
@@ -855,7 +772,7 @@ modules:
    - `identifier` - the position of the identifier node
    - `components` - list of objects describing positions of components
      - `name` - the name of the component
-	 - `position` the component's position
+     - `position` - the component's position
    - `externals` - list of objects describing positions of external I/O nodes
      - entries use the same format as `components`
    - `constants` - list of objects describing positions of constant value nodes
