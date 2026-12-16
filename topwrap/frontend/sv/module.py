@@ -1,6 +1,7 @@
 # Copyright (c) 2025 Antmicro <www.antmicro.com>
 # SPDX-License-Identifier: Apache-2.0
 
+import contextlib
 import logging
 import re
 from collections import deque
@@ -1251,24 +1252,27 @@ class _ModuleAstParserState:
         """
         Returns:
           - (sources, through_logic) if we found a covering internal driver
-          with concrete sources
+          with concrete sources, or no sources if `sel_range` is already being resolved
           - None if we found no concrete sources
           - needs_logic=True if we encountered at least one logic-only covering driver
         """
         needs_logic = False
         assert isinstance(value_sym, pa.ValueSymbol)
-        for drv in self.am.getDrivers(value_sym):
-            rng = drv.bounds
-            cont = drv.containingSymbol
-            if isinstance(cont, pa.InstanceBodySymbol):
-                continue
-            if not self._covers_bit_driver(rng, selector_idx, sel_range, packed_value):
-                continue
-            sources, through_logic = self._driver_sources_with_logic(drv, value_sym)
-            if sources:
-                return ((sources, through_logic), needs_logic)
-            if through_logic:
-                needs_logic = True
+        with self._tracing(value_sym, sel_range) as cycle:
+            if cycle:
+                return (([], False), False)
+            for drv in self.am.getDrivers(value_sym):
+                rng = drv.bounds
+                cont = drv.containingSymbol
+                if isinstance(cont, pa.InstanceBodySymbol):
+                    continue
+                if not self._covers_bit_driver(rng, selector_idx, sel_range, packed_value):
+                    continue
+                sources, through_logic = self._driver_sources_with_logic(drv, value_sym)
+                if sources:
+                    return ((sources, through_logic), needs_logic)
+                if through_logic:
+                    needs_logic = True
         return (None, needs_logic)
 
     def _expr_sources_bit_select(
@@ -1322,18 +1326,21 @@ class _ModuleAstParserState:
     ) -> tuple[Optional[tuple[list[Union[ReferencedPort, ElaboratableValue]], bool]], bool]:
         needs_logic = False
         assert isinstance(value_sym, pa.ValueSymbol)
-        for drv in self.am.getDrivers(value_sym):
-            rng = drv.bounds
-            cont = drv.containingSymbol
-            if isinstance(cont, pa.InstanceBodySymbol):
-                continue
-            if not self._covers_range_driver(rng, sel_range, packed_value, left_idx, right_idx):
-                continue
-            sources, through_logic = self._driver_sources_with_logic(drv, value_sym)
-            if sources:
-                return ((sources, through_logic), needs_logic)
-            if through_logic:
-                needs_logic = True
+        with self._tracing(value_sym, sel_range) as cycle:
+            if cycle:
+                return (([], False), False)
+            for drv in self.am.getDrivers(value_sym):
+                rng = drv.bounds
+                cont = drv.containingSymbol
+                if isinstance(cont, pa.InstanceBodySymbol):
+                    continue
+                if not self._covers_range_driver(rng, sel_range, packed_value, left_idx, right_idx):
+                    continue
+                sources, through_logic = self._driver_sources_with_logic(drv, value_sym)
+                if sources:
+                    return ((sources, through_logic), needs_logic)
+                if through_logic:
+                    needs_logic = True
         return (None, needs_logic)
 
     def _expr_sources_range_select(
@@ -2223,20 +2230,31 @@ class _ModuleAstParserState:
         cached = self._resolve_cache.get(key)
         if cached is not None:
             return (cached[0][:], cached[1])
+        with self._tracing(sym, rng) as cycle:
+            if cycle:
+                return ([], False)
+            sources, logic = self._resolve_sources_impl(sym, rng)
+            return self._cache_sources(key, sources, logic)
+
+    @contextlib.contextmanager
+    def _tracing(self, sym: pa.Symbol, rng: Optional[tuple[int, int]]) -> Iterator[bool]:
+        """Marks `rng` of `sym` as being resolved, yields True if it already is"""
+        rng = self._normalize_range(rng)
+        key = (self._symbol_cache_key(sym), rng)
         if key in self._resolving:
             # a cycle through a register is not a combinational loop
             if self._resolving[key] == self._registers and key not in self._cycle_reported:
                 logger.warning(
                     "Circular dependency detected for symbol: %s%s",
-                    self._symbol_cache_key(sym),
+                    key[0],
                     f"[{rng[0]}:{rng[1]}]" if rng is not None else "",
                 )
                 self._cycle_reported.add(key)
-            return ([], False)
+            yield True
+            return
         self._resolving[key] = self._registers
         try:
-            sources, logic = self._resolve_sources_impl(sym, rng)
-            return self._cache_sources(key, sources, logic)
+            yield False
         finally:
             del self._resolving[key]
 

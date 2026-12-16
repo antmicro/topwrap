@@ -488,6 +488,24 @@ endmodule
         [record] = [r for r in caplog.records if "Circular dependency" in r.message]
         assert "comb_loop" in record.message
 
+    def test_comb_block_reading_own_bits(self, caplog: pytest.LogCaptureFixture):
+        source = """
+        module read_write(input logic [7:0] d, output logic [7:0] o);
+            logic [7:0] n;
+            always_comb begin
+                if (n[0]) n = d;
+                else n = 0;
+            end
+            assign o = n;
+        endmodule
+        """
+
+        with caplog.at_level(logging.WARNING):
+            SystemVerilogFrontend(parse_structure=True).parse_str([source])
+
+        [record] = [r for r in caplog.records if "Circular dependency" in r.message]
+        assert "read_write.n[0:0]" in record.message
+
     def test_unknown_macro_in_module_header_is_an_error(self):
         source = """
         module top(
