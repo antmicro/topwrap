@@ -438,6 +438,34 @@ endmodule
         assert [module.id.name for module in parsed.modules] == ["top"]
         assert "UNKNOWN_MACRO" not in caplog.text
 
+    def test_overlapping_drivers_in_one_block_are_not_an_error(
+        self, caplog: pytest.LogCaptureFixture
+    ):
+        source = """
+        module one_block(input logic v, input logic [7:0] a, b, output logic [15:0] o);
+            always_comb begin
+                if (v) begin
+                    o[7:0] = a;
+                    o[15:8] = b;
+                end else begin
+                    o = '0;
+                end
+            end
+        endmodule
+
+        module two_assigns(input logic [7:0] a, b, output logic [7:0] o);
+            assign o[7:0] = a;
+            assign o[3:0] = b[3:0];
+        endmodule
+        """
+
+        with caplog.at_level(logging.ERROR):
+            SystemVerilogFrontend(parse_structure=True).parse_str([source])
+
+        [record] = [r for r in caplog.records if "Overlapping driver ranges" in r.message]
+        assert "of two_assigns.o:" in record.message
+        assert "o[3:0] = b[3:0]" in record.message
+
     def test_unknown_macro_in_module_header_is_an_error(self):
         source = """
         module top(

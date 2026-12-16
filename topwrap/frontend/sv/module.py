@@ -2040,15 +2040,19 @@ class _ModuleAstParserState:
             ranges.append((low, high, drv))
         ranges.sort(key=lambda r: r[0])
         non_overlapping = [ranges[0]]
-        for (_, prev_high, prev_drv), (cur_low, cur_high, cur_drv) in zip(
-            ranges, ranges[1:], strict=False
-        ):
+        for cur_low, cur_high, cur_drv in ranges[1:]:
+            prev_low, prev_high, prev_drv = non_overlapping[-1]
             if cur_low <= prev_high:
+                # drivers in one procedural block are one driver with the sources of the block
+                if cur_drv.containingSymbol is prev_drv.containingSymbol:
+                    non_overlapping[-1] = (prev_low, max(prev_high, cur_high), prev_drv)
+                    continue
                 logger.error(
-                    "Overlapping driver ranges for range [%d:%d] of %s: {%s}, {%s}",
+                    "Overlapping driver ranges for range [%d:%d] of %s.%s: {%s}, {%s}",
                     prev_high,
                     cur_low,
-                    sym,
+                    sym.parentScope.containingInstance.name,
+                    sym.name,
                     prev_drv.containingSymbol.syntax,
                     cur_drv.containingSymbol.syntax,
                 )
