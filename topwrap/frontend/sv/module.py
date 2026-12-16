@@ -181,7 +181,9 @@ class _ModuleAstParserState:
             tuple[str, Optional[tuple[int, int]]],
             tuple[list[Union[ReferencedPort, ElaboratableValue]], bool],
         ] = {}
-        self._resolving: set[tuple[str, Optional[tuple[int, int]]]] = set()
+        #: symbols being resolved, with the number of registers on the path when they were reached
+        self._resolving: dict[tuple[str, Optional[tuple[int, int]]], int] = {}
+        self._registers = 0
         self._select_cache: dict[str, ReferencedPort] = {}
         self.am: pan.AnalysisManager = cast(pan.AnalysisManager, None)
         self.bb_mod: Module = cast(Module, None)
@@ -2003,7 +2005,11 @@ class _ModuleAstParserState:
         if isinstance(cont, pa.ProceduralBlockSymbol):
             if self._is_comb_block(cont):
                 return self._procedural_comb_sources(cont, sym)
-            return (self._procedural_seq_sources(cont, sym), True)
+            self._registers += 1
+            try:
+                return (self._procedural_seq_sources(cont, sym), True)
+            finally:
+                self._registers -= 1
         logger.debug("Unhandled driver container for %s: %s", sym, cont)
         return ([], False)
 
@@ -2218,7 +2224,8 @@ class _ModuleAstParserState:
         if cached is not None:
             return (cached[0][:], cached[1])
         if key in self._resolving:
-            if key not in self._cycle_reported:
+            # a cycle through a register is not a combinational loop
+            if self._resolving[key] == self._registers and key not in self._cycle_reported:
                 logger.warning(
                     "Circular dependency detected for symbol: %s%s",
                     self._symbol_cache_key(sym),
@@ -2226,12 +2233,12 @@ class _ModuleAstParserState:
                 )
                 self._cycle_reported.add(key)
             return ([], False)
-        self._resolving.add(key)
+        self._resolving[key] = self._registers
         try:
             sources, logic = self._resolve_sources_impl(sym, rng)
             return self._cache_sources(key, sources, logic)
         finally:
-            self._resolving.discard(key)
+            del self._resolving[key]
 
     def _connect(
         self, sources: Iterable[Union[ReferencedPort, ElaboratableValue]], sink: ReferencedPort
@@ -2984,7 +2991,6 @@ class _ModuleAstParserState:
             pa.ForeachLoopStatement: self._assign_false,
             pa.VariableDeclStatement: self._assign_false,
         }
-        self._resolving: set[tuple[str, Optional[tuple[int, int]]]] = set()
         self._resolve_cache: dict[
             tuple[str, Optional[tuple[int, int]]],
             tuple[list[Union[ReferencedPort, ElaboratableValue]], bool],

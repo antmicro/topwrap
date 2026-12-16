@@ -466,6 +466,28 @@ endmodule
         assert "of two_assigns.o:" in record.message
         assert "o[3:0] = b[3:0]" in record.message
 
+    def test_cycle_through_register_is_not_circular(self, caplog: pytest.LogCaptureFixture):
+        source = """
+        module counter(input logic clk, input logic [3:0] len, output logic last);
+            logic [3:0] cnt;
+            always_ff @(posedge clk) if (cnt != len) cnt <= cnt + 1;
+            assign last = cnt == len;
+        endmodule
+
+        module comb_loop(input logic x, output logic o);
+            logic a, b;
+            assign a = b & x;
+            assign b = a;
+            assign o = b;
+        endmodule
+        """
+
+        with caplog.at_level(logging.WARNING):
+            SystemVerilogFrontend(parse_structure=True).parse_str([source])
+
+        [record] = [r for r in caplog.records if "Circular dependency" in r.message]
+        assert "comb_loop" in record.message
+
     def test_unknown_macro_in_module_header_is_an_error(self):
         source = """
         module top(
