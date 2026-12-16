@@ -185,6 +185,8 @@ class _ModuleAstParserState:
         #: symbols being resolved, with the number of registers on the path when they were reached
         self._resolving: dict[tuple[str, Optional[tuple[int, int]]], int] = {}
         self._registers = 0
+        #: symbols a combinational block assigned, with the number of symbols being resolved then
+        self._written: dict[str, int] = {}
         self._select_cache: dict[str, ReferencedPort] = {}
         self.am: pan.AnalysisManager = cast(pan.AnalysisManager, None)
         self.bb_mod: Module = cast(Module, None)
@@ -1958,12 +1960,17 @@ class _ModuleAstParserState:
     ) -> tuple[list[Union[ReferencedPort, ElaboratableValue]], bool]:
         state = self._CombState()
         stack: list[Any] = [block.body]
+        name = self._symbol_cache_key(sym)
+        written = self._written.pop(name, None)
         while stack:
             stmt = stack.pop()
             if stmt is None:
                 continue
             if isinstance(stmt, pa.ExpressionStatement):
                 self._comb_collect_assignment(state, sym, cast(pa.ExpressionStatement, stmt).expr)
+                if state.assignments:
+                    # further reads of sym in the block read the value assigned here
+                    self._written[name] = len(self._resolving)
             elif isinstance(stmt, pa.BlockStatement):
                 stack.append(self._stmt_from_node(cast(pa.BlockStatement, stmt).body))
             elif isinstance(stmt, pa.StatementList):
@@ -1988,6 +1995,9 @@ class _ModuleAstParserState:
                 inner = getattr(stmt, "stmt", None)
                 if isinstance(inner, pa.Statement):
                     stack.append(inner)
+        self._written.pop(name, None)
+        if written is not None:
+            self._written[name] = written
         return (state.sources, state.proc_logic or state.assignments > 1)
 
     def _driver_sources_with_logic(
@@ -2242,8 +2252,13 @@ class _ModuleAstParserState:
         rng = self._normalize_range(rng)
         key = (self._symbol_cache_key(sym), rng)
         if key in self._resolving:
-            # a cycle through a register is not a combinational loop
-            if self._resolving[key] == self._registers and key not in self._cycle_reported:
+            # neither a cycle through a register nor a read of the value a combinational block
+            # wrote before is a combinational loop
+            if (
+                self._resolving[key] == self._registers
+                and self._written.get(key[0]) != len(self._resolving)
+                and key not in self._cycle_reported
+            ):
                 logger.warning(
                     "Circular dependency detected for symbol: %s%s",
                     key[0],

@@ -488,8 +488,17 @@ endmodule
         [record] = [r for r in caplog.records if "Circular dependency" in r.message]
         assert "comb_loop" in record.message
 
-    def test_comb_block_reading_own_bits(self, caplog: pytest.LogCaptureFixture):
+    def test_read_after_write_in_one_block_is_not_circular(self, caplog: pytest.LogCaptureFixture):
         source = """
+        module write_read(input logic [7:0] d, output logic [7:0] o);
+            logic [7:0] n;
+            always_comb begin
+                n = d;
+                if (n[0]) n = n + 1;
+            end
+            assign o = n;
+        endmodule
+
         module read_write(input logic [7:0] d, output logic [7:0] o);
             logic [7:0] n;
             always_comb begin
