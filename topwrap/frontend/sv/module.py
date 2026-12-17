@@ -709,60 +709,40 @@ class _ModuleAstParserState:
         syntax = expr.syntax
         return (None, str(syntax) if syntax else "?")
 
-    def _packed_outer_index_pos(self, sym: pa.Symbol, idx: int) -> Optional[tuple[int, int]]:
-        sym_type = getattr(sym, "type", None)
-        if not isinstance(sym_type, pa.PackedArrayType):
-            return None
-        fixed_range = getattr(sym_type, "fixedRange", None)
-        elem_type = getattr(sym_type, "elementType", None)
-        left = getattr(fixed_range, "left", None) if fixed_range is not None else None
-        right = getattr(fixed_range, "right", None) if fixed_range is not None else None
-        width = getattr(fixed_range, "width", None) if fixed_range is not None else None
-        elem_width = getattr(elem_type, "bitWidth", None) if elem_type is not None else None
-        if not isinstance(left, int):
-            return None
-        if not isinstance(right, int):
-            return None
-        if not isinstance(width, int):
-            return None
-        if not isinstance(elem_width, int):
-            return None
-        pos = idx - right if left >= right else right - idx
-        if pos < 0 or pos >= width:
-            return None
-        return (pos, elem_width)
-
-    def _select_index_range(self, sym: pa.Symbol, idx: int) -> Optional[tuple[int, int]]:
-        pos_info = self._packed_outer_index_pos(sym, idx)
-        if pos_info is None:
-            sym_type = getattr(sym, "type", None)
-            if not isinstance(sym_type, pa.PackedArrayType):
-                return (idx, idx)
-            return None
-        pos, elem_width = pos_info
-        low = pos * elem_width
-        high = low + elem_width - 1
-        return (low, high)
-
-    def _select_range_for_indices(
-        self, sym: pa.Symbol, left_idx: int, right_idx: int
-    ) -> Optional[tuple[int, int]]:
-        pos_left = self._packed_outer_index_pos(sym, left_idx)
-        pos_right = self._packed_outer_index_pos(sym, right_idx)
-        if pos_left is None or pos_right is None:
-            sym_type = getattr(sym, "type", None)
-            if not isinstance(sym_type, pa.PackedArrayType):
-                low, high = sorted((left_idx, right_idx))
-                return (low, high)
-            return None
-        left_pos, elem_width = pos_left
-        right_pos, elem_width_right = pos_right
-        if elem_width != elem_width_right:
-            return None
-        low_pos, high_pos = sorted((left_pos, right_pos))
-        low = low_pos * elem_width
-        high = (high_pos + 1) * elem_width - 1
-        return (low, high)
+    def _expr_bit_range(self, expr: pa.Expression) -> Optional[tuple[int, int]]:
+        """Bits of its symbol a chain of selects and member accesses reads, as in driver bounds"""
+        low = 0
+        width = expr.type.selectableWidth
+        while not isinstance(expr, pa.NamedValueExpression):
+            if isinstance(expr, pa.MemberAccessExpression):
+                offset = getattr(expr.member, "bitOffset", None)
+                if offset is None:
+                    return None
+                low += offset
+            elif isinstance(expr, (pa.ElementSelectExpression, pa.RangeSelectExpression)):
+                arr = expr.value.type.canonicalType
+                if not arr.hasFixedRange:
+                    return None
+                if isinstance(expr, pa.ElementSelectExpression):
+                    left = right = self._expr_index_and_str(expr.selector)[0]
+                else:
+                    left = self._expr_index_and_str(expr.left)[0]
+                    right = self._expr_index_and_str(expr.right)[0]
+                    if left is not None and right is not None:
+                        if expr.selectionKind == pa.RangeSelectionKind.IndexedUp:
+                            right = left + right - 1
+                        elif expr.selectionKind == pa.RangeSelectionKind.IndexedDown:
+                            left, right = left - right + 1, left
+                if left is None or right is None:
+                    return None
+                # slang counts packed elements from the right bound, unpacked from the left
+                origin = arr.fixedRange.left if arr.isUnpackedArray else arr.fixedRange.right
+                elem_width = arr.selectableWidth // arr.fixedRange.width
+                low += min(abs(left - origin), abs(right - origin)) * elem_width
+            else:
+                return None
+            expr = expr.value
+        return (low, low + width - 1)
 
     def _expr_name(self, expr: Optional[pa.Expression]) -> str:
         if expr is None:
@@ -857,22 +837,10 @@ class _ModuleAstParserState:
             if const is not None:
                 consts.append(const)
                 return
-            if isinstance(node, pa.ElementSelectExpression):
+            if isinstance(node, (pa.ElementSelectExpression, pa.RangeSelectExpression)):
                 value_sym = getattr(node.value, "symbol", None) or self._expr_symbol(node.value)
                 if value_sym is not None:
-                    idx, _ = self._expr_index_and_str(node.selector)
-                    rng = self._select_index_range(value_sym, idx) if idx is not None else None
-                    syms.add((value_sym, rng))
-                return
-            if isinstance(node, pa.RangeSelectExpression):
-                value_sym = getattr(node.value, "symbol", None) or self._expr_symbol(node.value)
-                if value_sym is not None:
-                    left_idx, _ = self._expr_index_and_str(node.left)
-                    right_idx, _ = self._expr_index_and_str(node.right)
-                    rng = None
-                    if left_idx is not None and right_idx is not None:
-                        rng = self._select_range_for_indices(value_sym, left_idx, right_idx)
-                    syms.add((value_sym, rng))
+                    syms.add((value_sym, self._expr_bit_range(node)))
                 return
             if self._is_member_access(node):
                 base = getattr(node, "value", None)
@@ -882,7 +850,7 @@ class _ModuleAstParserState:
                 else:
                     base_sym = getattr(base, "symbol", None)
                 if base_sym is not None:
-                    syms.add((base_sym, None))
+                    syms.add((base_sym, self._expr_bit_range(node)))
                     return
                 if isinstance(base, pa.Expression):
                     _walk(base)
@@ -1221,20 +1189,9 @@ class _ModuleAstParserState:
         var_name = self._expr_name(value_expr)
         needs_logic = False
         if value_sym is not None:
-            packed_value = isinstance(getattr(value_sym, "type", None), pa.PackedArrayType)
-            sel_range = (
-                self._select_index_range(value_sym, selector_idx)
-                if selector_idx is not None
-                else None
-            )
-            if selector_idx is not None:
-                found, add_logic = self._try_internal_driver(
-                    value_sym=value_sym,
-                    packed_value=packed_value,
-                    sel_range=sel_range,
-                    left_idx=selector_idx,
-                    right_idx=selector_idx,
-                )
+            sel_range = self._expr_bit_range(expr)
+            if sel_range is not None:
+                found, add_logic = self._try_internal_driver(value_sym, sel_range)
                 needs_logic = needs_logic or add_logic
                 if found is not None:
                     sources, through_logic = found
@@ -1251,27 +1208,16 @@ class _ModuleAstParserState:
         return self._select_output(select_name, [], needs_logic)
 
     def _try_internal_driver(
-        self,
-        value_sym: pa.Symbol,
-        packed_value: bool,
-        sel_range: Optional[tuple[int, int]],
-        left_idx: int,
-        right_idx: int,
+        self, value_sym: pa.Symbol, sel_range: tuple[int, int]
     ) -> tuple[Optional[tuple[list[Union[ReferencedPort, ElaboratableValue]], bool]], bool]:
         """
         Returns:
-          - (sources, through_logic) if we found an internal driver covering the
-          `left_idx`..`right_idx` select with concrete sources, or no sources if it is
-          already being resolved
+          - (sources, through_logic) if we found an internal driver covering `sel_range`
+          with concrete sources, or no sources if `sel_range` is already being resolved
           - None if we found no concrete sources
           - needs_logic=True if we encountered at least one logic-only covering driver
         """
-        if sel_range is not None:
-            sel_low, sel_high = sel_range
-        elif packed_value:
-            return (None, False)
-        else:
-            sel_low, sel_high = sorted((left_idx, right_idx))
+        sel_low, sel_high = sel_range
         needs_logic = False
         assert isinstance(value_sym, pa.ValueSymbol)
         with self._tracing(value_sym, sel_range) as cycle:
@@ -1306,24 +1252,9 @@ class _ModuleAstParserState:
         var_name = self._expr_name(value_expr)
         needs_logic = False
         if value_sym is not None:
-            packed_value = isinstance(getattr(value_sym, "type", None), pa.PackedArrayType)
-            sel_range = (
-                self._select_range_for_indices(value_sym, left_idx, right_idx)
-                if left_idx is not None and right_idx is not None
-                else None
-            )
-            if (
-                selection_kind == pa.RangeSelectionKind.Simple
-                and left_idx is not None
-                and (right_idx is not None)
-            ):
-                found, add_logic = self._try_internal_driver(
-                    value_sym=value_sym,
-                    packed_value=packed_value,
-                    sel_range=sel_range,
-                    left_idx=left_idx,
-                    right_idx=right_idx,
-                )
+            sel_range = self._expr_bit_range(expr)
+            if sel_range is not None:
+                found, add_logic = self._try_internal_driver(value_sym, sel_range)
                 needs_logic = needs_logic or add_logic
                 if found is not None:
                     sources, through_logic = found

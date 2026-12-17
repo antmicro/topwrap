@@ -515,6 +515,42 @@ endmodule
         [record] = [r for r in caplog.records if "Circular dependency" in r.message]
         assert "read_write.n[0:0]" in record.message
 
+    def test_reads_of_other_elements_and_fields_are_not_circular(
+        self, caplog: pytest.LogCaptureFixture
+    ):
+        source = """
+        module tree(input logic sel, input logic [1:0] a, b, output logic [1:0] o);
+            logic [2:0][1:0] n;
+            assign n[1] = a;
+            assign n[2] = b;
+            assign n[0] = sel ? {1'b1, n[2][0:0]} : {1'b0, n[1][0:0]};
+            assign o = n[0];
+        endmodule
+
+        module fields(input logic a, input logic [2:0] d, output logic [3:0] o);
+            struct packed { logic v; logic [2:0] d; } s;
+            assign s.v = a;
+            always_comb begin
+                if (s.v) s.d = d;
+                else s.d = '0;
+            end
+            assign o = s;
+        endmodule
+
+        module field_loop(input logic a, output logic [3:0] o);
+            struct packed { logic v; logic [2:0] d; } s;
+            assign s.v = s.d[0] ^ a;
+            assign s.d = {2'b0, s.v};
+            assign o = s;
+        endmodule
+        """
+
+        with caplog.at_level(logging.WARNING):
+            SystemVerilogFrontend(parse_structure=True).parse_str([source])
+
+        records = [r for r in caplog.records if "Circular dependency" in r.message]
+        assert records and all("field_loop" in r.message for r in records)
+
     def test_unknown_macro_in_module_header_is_an_error(self):
         source = """
         module top(
