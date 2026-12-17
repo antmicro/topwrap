@@ -551,6 +551,44 @@ endmodule
         records = [r for r in caplog.records if "Circular dependency" in r.message]
         assert records and all("field_loop" in r.message for r in records)
 
+    def test_instance_outputs_drive_only_their_own_bits(self, caplog: pytest.LogCaptureFixture):
+        source = """
+        typedef struct packed { logic [7:0] data; logic valid; logic [7:0] other; } req_t;
+
+        module fifo #(parameter int W = 8)(
+            input logic [W-1:0] d, output logic [W-1:0] data_o, output logic valid_o
+        );
+            assign data_o = d;
+            assign valid_o = |d;
+        endmodule
+
+        module fields(input logic [7:0] d, o, output req_t req_o);
+            fifo i_fifo (.d, .data_o(req_o.data), .valid_o(req_o.valid));
+            assign req_o.other = o;
+        endmodule
+
+        interface bus #(parameter int W = 0);
+            logic [W-1:0] req, rsp, rsp2;
+            modport slave (input req, output rsp, rsp2);
+        endinterface
+
+        module members #(parameter int W = 8)(bus.slave src);
+            fifo #(.W(W)) i_fifo (.d(src.req), .data_o(src.rsp), .valid_o(src.rsp2));
+        endmodule
+        """
+
+        with caplog.at_level(logging.WARNING):
+            modules = SystemVerilogFrontend(parse_structure=True).parse_str([source]).modules
+
+        assert not [r for r in caplog.records if "Multiple drivers" in r.message]
+        [fields] = [m for m in modules if m.id.name == "fields"]
+        concat_inputs = {
+            c.target.io.name: c.source.io.name
+            for c in fields.connections
+            if c.target.instance is not None and c.target.instance.name.startswith("concat")
+        }
+        assert concat_inputs == {"in0": "data_o", "in1": "valid_o", "in2": "o"}
+
     def test_type_parameter_is_reported_once_as_info(self, caplog: pytest.LogCaptureFixture):
         source = """
         module generic #(parameter type data_t)(input data_t a, output data_t b);

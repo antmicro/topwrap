@@ -198,7 +198,10 @@ class _ModuleAstParserState:
         self.cont_assign_text_map: dict[pa.Symbol, list[str]] = {}
         self.inst_port_conns: dict[pa.InstanceSymbol, list[pa.PortConnection]] = {}
         self.instance_map: dict[pa.InstanceSymbol, ModuleInstance] = {}
-        self.instance_output_sources: dict[pa.InstanceSymbol, list[tuple[pa.Symbol, Port]]] = {}
+        #: output ports of each instance, with the symbol and its bits they are connected to
+        self.instance_output_sources: dict[
+            pa.InstanceSymbol, list[tuple[pa.Symbol, Optional[tuple[int, int]], Port]]
+        ] = {}
         self.logic_inst: Optional[ModuleInstance] = None
         self.mod: Module = cast(Module, None)
         self.name_to_instance_ports: dict[str, list[ReferencedPort]] = {}
@@ -541,7 +544,7 @@ class _ModuleAstParserState:
     def _cache_instance_outputs(self) -> None:
         for inst_sym, inst in self.instance_map.items():
             child_mod = inst.module
-            outputs: list[tuple[pa.Symbol, Port]] = []
+            outputs: list[tuple[pa.Symbol, Optional[tuple[int, int]], Port]] = []
             for pc in self.inst_port_conns.get(inst_sym, []):
                 child_port = child_mod.ports.find_by_name(pc.port.name)
                 if child_port is None:
@@ -550,7 +553,7 @@ class _ModuleAstParserState:
                     continue
                 expr_sym = self._expr_symbol(pc.expression)
                 if expr_sym is None:
-                    expr_txt = str(getattr(pc.expression, "syntax", "")).strip()
+                    expr_txt = str(getattr(pc.expression, "syntax", None) or "").strip()
                     if expr_txt == "":
                         rng = getattr(pc.expression, "sourceRange", None)
                         if rng is not None:
@@ -572,7 +575,11 @@ class _ModuleAstParserState:
                             )
                 if expr_sym is None:
                     continue
-                outputs.append((expr_sym, child_port))
+                expr = pc.expression
+                if isinstance(expr, pa.AssignmentExpression):
+                    expr = expr.left
+                rng = self._expr_bit_range(expr) if isinstance(expr, pa.Expression) else None
+                outputs.append((expr_sym, rng, child_port))
                 ref = ReferencedPort(instance=inst, io=child_port)
                 self.sym_to_instance_ports.setdefault(expr_sym, []).append(ref)
                 expr_name = getattr(expr_sym, "name", None)
@@ -1513,7 +1520,7 @@ class _ModuleAstParserState:
             recovered_named = self._named_expr_sources(expr, inst_sym, port_name)
             if recovered_named is not None:
                 return recovered_named
-        syntax_txt = str(getattr(expr, "syntax", "")).strip()
+        syntax_txt = str(getattr(expr, "syntax", None) or "").strip()
         raw_txt = (
             (self._raw_instance_port_expr(inst_sym, port_name) or "").strip()
             if syntax_txt == "" and inst_sym and port_name
@@ -1525,7 +1532,10 @@ class _ModuleAstParserState:
         return self._expr_sources_generic(expr)
 
     def _instance_port_sources(
-        self, sym: pa.Symbol, inst_sym: Optional[pa.InstanceSymbol] = None
+        self,
+        sym: pa.Symbol,
+        inst_sym: Optional[pa.InstanceSymbol] = None,
+        bounds: Optional[tuple[int, int]] = None,
     ) -> list[Union[ReferencedPort, ElaboratableValue]]:
         def _as_sources(
             refs: list[ReferencedPort],
@@ -1549,8 +1559,9 @@ class _ModuleAstParserState:
         outputs = self.instance_output_sources.get(inst_sym, [])
         refs = [
             ReferencedPort(instance=inst, io=port)
-            for expr_sym, port in outputs
-            if expr_sym is sym or expr_sym == sym
+            for expr_sym, rng, port in outputs
+            if (expr_sym is sym or expr_sym == sym)
+            and (rng is None or bounds is None or (rng[0] <= bounds[1] and bounds[0] <= rng[1]))
         ]
         if refs:
             return _as_sources(refs)
@@ -1591,7 +1602,7 @@ class _ModuleAstParserState:
                         by_name.setdefault(expr_sym_name, []).append(ref)
                     else:
                         expr_sym_name = None
-                expr_txt = str(getattr(pc.expression, "syntax", "")).strip()
+                expr_txt = str(getattr(pc.expression, "syntax", None) or "").strip()
                 if expr_txt == "":
                     expr_txt = self._source_text_from_range(
                         getattr(pc.expression, "sourceRange", None)
@@ -1888,7 +1899,7 @@ class _ModuleAstParserState:
             )
             return self._expr_sources_with_logic(rhs)
         if isinstance(cont, pa.InstanceSymbol):
-            return (self._instance_port_sources(sym, cont), False)
+            return (self._instance_port_sources(sym, cont, drv.bounds), False)
         if isinstance(cont, pa.InstanceBodySymbol):
             ext_port = self.sym_ports.get(sym)
             return (
@@ -2231,7 +2242,7 @@ class _ModuleAstParserState:
             for pc in self.inst_port_conns.get(inst_sym, []):
                 if pc.port.name != port_name:
                     continue
-                expr_txt = str(getattr(pc.expression, "syntax", "")).strip()
+                expr_txt = str(getattr(pc.expression, "syntax", None) or "").strip()
                 if expr_txt == "":
                     expr_txt = self._source_text_from_range(
                         getattr(pc.expression, "sourceRange", None)
@@ -2240,7 +2251,7 @@ class _ModuleAstParserState:
         else:
             pc = pc_by_name.get(port_name)
             if pc is not None:
-                expr_txt = str(getattr(pc.expression, "syntax", "")).strip()
+                expr_txt = str(getattr(pc.expression, "syntax", None) or "").strip()
                 if expr_txt == "":
                     expr_txt = self._source_text_from_range(
                         getattr(pc.expression, "sourceRange", None)
@@ -2856,7 +2867,10 @@ class _ModuleAstParserState:
                 self._walk_procedural_stmts(entry.body)
 
     def _prepare_instance_output_tracking(self, body: pa.InstanceBodySymbol) -> None:
-        self.instance_output_sources: dict[pa.InstanceSymbol, list[tuple[pa.Symbol, Port]]] = {}
+        #: output ports of each instance, with the symbol and its bits they are connected to
+        self.instance_output_sources: dict[
+            pa.InstanceSymbol, list[tuple[pa.Symbol, Optional[tuple[int, int]], Port]]
+        ] = {}
         self.sym_to_instance_ports: dict[pa.Symbol, list[ReferencedPort]] = {}
         self.name_to_instance_ports: dict[str, list[ReferencedPort]] = {}
         self._instance_port_expr_text_cache: dict[pa.InstanceSymbol, dict[str, str]] = {}
@@ -2910,7 +2924,7 @@ class _ModuleAstParserState:
     def _recover_instance_input_sources(
         self, inst_sym: pa.InstanceSymbol, pc: pa.PortConnection
     ) -> list[Union[ReferencedPort, ElaboratableValue]]:
-        raw_expr = str(getattr(pc.expression, "syntax", "")).strip()
+        raw_expr = str(getattr(pc.expression, "syntax", None) or "").strip()
         if raw_expr == "":
             rng = getattr(pc.expression, "sourceRange", None)
             if rng is not None:
