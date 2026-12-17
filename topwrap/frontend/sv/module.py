@@ -1520,6 +1520,10 @@ class _ModuleAstParserState:
             recovered_named = self._named_expr_sources(expr, inst_sym, port_name)
             if recovered_named is not None:
                 return recovered_named
+            # unlike the name, the symbol tells apart the signals of generate block iterations
+            named_sym = self._expr_symbol(expr)
+            if named_sym is not None:
+                return self._resolve_sources_with_logic(named_sym)
         syntax_txt = str(getattr(expr, "syntax", None) or "").strip()
         raw_txt = (
             (self._raw_instance_port_expr(inst_sym, port_name) or "").strip()
@@ -2019,9 +2023,10 @@ class _ModuleAstParserState:
     def _symbol_cache_key(self, sym: Optional[pa.Symbol]) -> str:
         if sym is None:
             return "<none>"
-        lex_path = getattr(sym, "lexicalPath", None)
-        if lex_path:
-            return str(lex_path)
+        # unlike the lexical path, it tells apart the symbols of generate block iterations
+        path = getattr(sym, "hierarchicalPath", None)
+        if path:
+            return str(path)
         name = getattr(sym, "name", None)
         if name is not None:
             return str(name)

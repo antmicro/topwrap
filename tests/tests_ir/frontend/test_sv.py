@@ -589,6 +589,39 @@ endmodule
         }
         assert concat_inputs == {"in0": "data_o", "in1": "valid_o", "in2": "o"}
 
+    def test_generate_block_signals_are_told_apart(self, caplog: pytest.LogCaptureFixture):
+        source = """
+        module prod(input logic a, output logic r_o);
+            assign r_o = a;
+        endmodule
+
+        module cons(input logic r_i, output logic o);
+            assign o = r_i;
+        endmodule
+
+        module gen(input logic [1:0] a, output logic [1:0] o);
+            for (genvar i = 0; i < 2; i++) begin : gen_ports
+                logic r;
+                prod i_prod (.a(a[i]), .r_o(r));
+                cons i_cons (.r_i(r), .o(o[i]));
+            end
+        endmodule
+        """
+
+        with caplog.at_level(logging.WARNING):
+            [gen] = [
+                m
+                for m in SystemVerilogFrontend(parse_structure=True).parse_str([source]).modules
+                if m.id.name == "gen"
+            ]
+
+        assert not [r for r in caplog.records if "Multiple drivers" in r.message]
+        assert {
+            (c.source.instance.name, c.target.instance.name)
+            for c in gen.connections
+            if c.target.instance is not None and c.target.io.name == "r_i"
+        } == {("i_prod#0", "i_cons#0"), ("i_prod#1", "i_cons#1")}
+
     def test_type_parameter_is_reported_once_as_info(self, caplog: pytest.LogCaptureFixture):
         source = """
         module generic #(parameter type data_t)(input data_t a, output data_t b);
