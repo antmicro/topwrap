@@ -307,6 +307,7 @@ def _deduce_intf_mode_from_ports(
 ) -> Optional[InterfaceMode]:
     """
     Determine the mode of the interface based on the directions of ports assigned to signals.
+    Mismatches are logged at info level, as every group is tried with every definition.
     """
 
     manager_set = set()
@@ -328,7 +329,7 @@ def _deduce_intf_mode_from_ports(
         elif p_dir == s_dir:
             subordinate_set.add(name)
         else:
-            logger.warning(
+            logger.info(
                 f"Port {str(port)} does not match any mode of signal {sig.name} of "
                 f"interface {intf.id.name}"
             )
@@ -346,21 +347,21 @@ def _deduce_intf_mode_from_ports(
                 sig_mode = sig.modes[deduced_mode]
                 p_dir = module.ports.find_by_name_or_error(port.port).direction
                 dir_comparison = f" ({sig_mode.direction.value} != {p_dir.value})"
-            logger.warning(f" - {sig.name} (port {str(port)}){dir_comparison}")
+            logger.info(f" - {sig.name} (port {str(port)}){dir_comparison}")
 
     if manager_count == subordinate_count:
-        logger.warning(
+        logger.info(
             f"Unable to infer mode for candidate interface {cand_name} (definition {intf.id.name})."
             " There is an equal amount of manager and subordinate ports."
         )
-        logger.warning("Manager ports:")
+        logger.info("Manager ports:")
         _log_set(manager_set, None)
-        logger.warning("Subordinate ports:")
+        logger.info("Subordinate ports:")
         _log_set(subordinate_set, None)
         return None
     elif manager_count > subordinate_count:
         if subordinate_count > 0:
-            logger.warning(
+            logger.info(
                 f"Interface {cand_name} (definition {intf.id.name}) was deduced to likely be a "
                 "manager interface, but the following signals have the wrong direction:"
             )
@@ -369,7 +370,7 @@ def _deduce_intf_mode_from_ports(
         return InterfaceMode.MANAGER
     else:
         if manager_count > 0:
-            logger.warning(
+            logger.info(
                 f"Interface {cand_name} (definition {intf.id.name}) was deduced to likely be a "
                 "subordinate interface, but the following signals have the wrong direction:"
             )

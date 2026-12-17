@@ -4,6 +4,7 @@
 
 import copy
 import itertools
+import logging
 from pathlib import Path
 
 import pytest
@@ -118,6 +119,29 @@ class TestInterfaceInference:
         assert data.io.name == "data"
         width = interface.parameters[definition.parameters[0]._id]
         assert simple_eval(str(width.value), names={"WIDTH": 16}) == 16
+
+    def test_rejected_candidate_is_not_a_warning(self, caplog: pytest.LogCaptureFixture):
+        source = """
+        module example (output logic bus_a, output logic bus_b, output logic bus_c);
+        endmodule
+        """
+        definition = InterfaceDefinitionDescriptionFrontend().parse(
+            InterfaceDefinitionDescription.from_yaml("""
+                id: {vendor: example, library: example, name: example}
+                signals:
+                  a: {pattern: a, modes: {manager: [out, required], subordinate: [in, required]}}
+                  b: {pattern: b, modes: {manager: [out, required], subordinate: [in, required]}}
+                  c: {pattern: c, modes: {manager: [in, required], subordinate: [out, required]}}
+            """)
+        )
+        [module] = SystemVerilogFrontend().parse_str([source]).modules
+
+        with caplog.at_level(logging.INFO):
+            infer_interfaces_from_module(module, [definition])
+
+        assert not module.interfaces
+        assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
+        assert [r for r in caplog.records if "wrong direction" in r.message]
 
     def test_basic(self):
         bbox_exts = [
