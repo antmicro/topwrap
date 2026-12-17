@@ -27,7 +27,6 @@ from topwrap.backend.yaml.backend import (
 from topwrap.config import _resolve_library_uris
 from topwrap.frontend.kpm.frontend import KpmFrontend
 from topwrap.frontend.yaml.frontend import YamlFrontend
-from topwrap.fuse_helper import FuseSocBuilder
 from topwrap.library import fusesoc_core_of, library_core_of
 from topwrap.model.config import ConfigDescription
 from topwrap.model.misc import Identifier
@@ -316,10 +315,10 @@ class FuseSocOutputStage(OutputStage):
                 "It will remain unspecified in the generated FuseSoC .core "
                 "and your further implementation/synthesis may fail."
             )
+        else:
+            ctx.fusesoc_builder.set_part(self.part)
 
-        fuse_builder = FuseSocBuilder(self.part)
-
-        fuse_builder.add_source(Path(f"{ctx.top_module.id.name}.sv"), "systemVerilogSource")
+        ctx.fusesoc_builder.add_source(Path(f"{ctx.top_module.id.name}.sv"), "systemVerilogSource")
 
         for module in ctx.top_module.hierarchy():
             if not module.refs or (
@@ -328,11 +327,9 @@ class FuseSocOutputStage(OutputStage):
                 continue
             vlnv = fusesoc_core_of(module.refs[0].file)
             if vlnv is not None:
-                fuse_builder.add_dependency(vlnv)
-        for vlnv in ctx.fusesoc_dependencies:
-            fuse_builder.add_dependency(vlnv)
+                ctx.fusesoc_builder.add_dependency(vlnv)
 
-        fuse_builder.build(
+        ctx.fusesoc_builder.build(
             ctx.top_module.id.name,
             target_dir / f"{ctx.top_module.id.name}.core",
             sources_dir=self.src_dirs,

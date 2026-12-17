@@ -41,7 +41,7 @@ To disable the generation of a default Vivado target, you would call:
 
 ```python
 from topwrap.fuse_helper import FuseSocBuilder
-fuse = FuseSocBuilder(None)
+fuse = FuseSocBuilder()
 
 fuse.set_generate_vivado(False) # disables the default vivado target
 ```
@@ -59,7 +59,7 @@ from topwrap.fuse_helper import (
     SourceFile,
 )
 
-fuse = FuseSocBuilder(None)
+fuse = FuseSocBuilder()
 
 fuse.set_generate_vivado(False)
 

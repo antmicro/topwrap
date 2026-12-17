@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Optional, Union
 
 from topwrap.backend.kpm.common import Positions
+from topwrap.fuse_helper import FuseSocBuilder
 from topwrap.model.interface import InterfaceDefinition
 from topwrap.model.misc import Identifier
 from topwrap.model.module import Module
@@ -55,11 +56,11 @@ class BuildContext:
     #: All loaded modules.
     loaded_modules: list[Module]
 
+    #: Shared FuseSoc builder
+    fusesoc_builder: FuseSocBuilder
+
     #: IP generators provided by plugins, keyed on the provider name.
     ip_generators: dict[str, IPGenerator] = field(default_factory=dict)
-
-    #: Additional VLNVs of cores the generated FuseSoC core depends on.
-    fusesoc_dependencies: list[str] = field(default_factory=list)
 
     #: Map of generated outputs, keyed on the output stage name.
     outputs: dict[str, Any] = field(default_factory=dict)

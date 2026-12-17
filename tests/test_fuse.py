@@ -19,9 +19,11 @@ from topwrap.model.misc import Identifier
 
 class TestFuseSoc:
     def test_default_output(self, tmp_path: Path):
-        fuse = FuseSocBuilder(part="vivado_part")
+        fuse = FuseSocBuilder()
 
         fuse.add_source(Path("top.v"), "verilogSource")
+
+        fuse.set_part("vivado_part")
 
         # Use the temporary directory fixture
         filepath = tmp_path / "top.core"
@@ -61,7 +63,7 @@ class TestFuseSoc:
         }
 
     def test_default_output_empty(self, tmp_path: Path):
-        fuse = FuseSocBuilder(None)
+        fuse = FuseSocBuilder()
 
         fuse.add_source(Path("top.v"), "verilogSource")
 
@@ -94,7 +96,7 @@ class TestFuseSoc:
         }
 
     def test_dependency(self, tmp_path: Path):
-        fuse = FuseSocBuilder(None)
+        fuse = FuseSocBuilder()
 
         fuse.add_source(Path("top.v"), "verilogSource")
         fuse.add_dependency("vendor:library:name:version")
@@ -137,7 +139,7 @@ class TestFuseSoc:
         }
 
     def test_fileset(self, tmp_path: Path):
-        fuse = FuseSocBuilder(None)
+        fuse = FuseSocBuilder()
 
         fuse.add_source(Path("top.v"), "verilogSource")
         fuse.add_fileset(
@@ -185,7 +187,7 @@ class TestFuseSoc:
         }
 
     def test_tool_api(self, tmp_path: Path):
-        fuse = FuseSocBuilder(None)
+        fuse = FuseSocBuilder()
 
         fuse.add_source(Path("top.v"), "verilogSource")
         fuse.set_generate_vivado(False)
@@ -263,7 +265,7 @@ class TestFuseSoc:
         }
 
     def test_flow_api(self, tmp_path: Path):
-        fuse = FuseSocBuilder(None)
+        fuse = FuseSocBuilder()
 
         fuse.add_source(Path("top.v"), "verilogSource")
         fuse.set_generate_vivado(False)

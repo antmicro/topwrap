@@ -7,6 +7,7 @@ from typing import Iterable, Iterator, Optional
 
 from topwrap.cli import load_interfaces_from_repos, load_modules_from_repos
 from topwrap.config import library_scope
+from topwrap.fuse_helper import FuseSocBuilder
 from topwrap.model.module import Module
 from topwrap.plugin.base import (
     BasePlugin,
@@ -103,6 +104,7 @@ class BuildPipeline:
                 extra_sources=sources,
                 top_module=None,
                 loaded_modules=[],
+                fusesoc_builder=FuseSocBuilder(),
             )
             providers = {}
             for _, plugin_name, plugin in self.plugin_manager.plugins:
