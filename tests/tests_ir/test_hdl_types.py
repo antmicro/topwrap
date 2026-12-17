@@ -1,7 +1,10 @@
 # Copyright (c) 2026 Antmicro <www.antmicro.com>
 # SPDX-License-Identifier: Apache-2.0
 
+import logging
 import re
+
+import pytest
 
 from topwrap.model.connections import PortDirection
 from topwrap.model.hdl_types import Bits, Dimensions, ElabvalueEvaluator, LogicArray
@@ -47,6 +50,19 @@ class TestLogicArraySize:
 class TestElabvalueEvaluator:
     def test_unbased_zero(self):
         assert ElabvalueEvaluator._sanitize("'0") == "0"
+
+    def test_aggregate_parameters_are_skipped(self, caplog: pytest.LogCaptureFixture):
+        params = [
+            Parameter(name="W", default_value=ElaboratableValue("32")),
+            Parameter(name="cfg", default_value=ElaboratableValue("'{a: W, b: '1}")),
+            Parameter(name="conn", default_value=ElaboratableValue("{{2'b11}}")),
+        ]
+
+        with caplog.at_level(logging.WARNING):
+            _, env = ElabvalueEvaluator._preprocess_params({}, params)
+
+        assert env == {"W": 32}
+        assert not caplog.records
 
     def test_intf_params_resolving(self):
         intf = InterfaceDefinition(

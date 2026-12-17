@@ -510,6 +510,9 @@ class ElabvalueEvaluator:
                 combined[other] = re.sub(rf"\b{re.escape(param)}\b", f"({pval})", oth_val)
 
         for p, v in combined.items():
+            # assignment patterns and concatenations are aggregates, never integers
+            if v.lstrip().startswith(("'{", "{")):
+                continue
             deps = list(ElabvalueEvaluator.get_elab_value_deps((ElaboratableValue(v)), defaults))
             if len(deps) == 0:
                 try:
