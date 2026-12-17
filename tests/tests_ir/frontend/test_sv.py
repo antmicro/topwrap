@@ -551,6 +551,19 @@ endmodule
         records = [r for r in caplog.records if "Circular dependency" in r.message]
         assert records and all("field_loop" in r.message for r in records)
 
+    def test_type_parameter_is_reported_once_as_info(self, caplog: pytest.LogCaptureFixture):
+        source = """
+        module generic #(parameter type data_t)(input data_t a, output data_t b);
+            assign b = a;
+        endmodule
+        """
+
+        with caplog.at_level(logging.INFO):
+            SystemVerilogFrontend().parse_str([source])
+
+        [record] = [r for r in caplog.records if "generic.data_t" in r.message]
+        assert record.levelno == logging.INFO
+
     def test_unknown_macro_in_module_header_is_an_error(self):
         source = """
         module top(

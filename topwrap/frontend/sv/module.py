@@ -3066,6 +3066,7 @@ class SystemVerilogSlangParser:
         self._submodules = {}
         self._parsed_mods = {}
         self._typedefs = {}
+        self._reported_aliases: set[str] = set()
         self._parsed_intf = []
         self._placeholder_interfaces = set()
         self._concat_modules: dict[int, Module] = {}  # concat modules of each size
@@ -3546,16 +3547,19 @@ class SystemVerilogSlangParser:
                 if ir_type is None:
                     # Parameterized type parameters often have no concrete type syntax;
                     # keep such unresolved fallbacks anonymous for stable comparisons.
+                    type_param = typeref.targetType.typeSyntax is None
                     fallback = (
-                        Bit()
-                        if typeref.targetType.typeSyntax is None
-                        else Bit(name=lookup_name if lookup_name else name)
+                        Bit() if type_param else Bit(name=lookup_name if lookup_name else name)
                     )
-                    logger.warning(
-                        f"Could not parse concrete type for type alias '{name}'.\tIt probably"
-                        f" is a `parameter type` on a module or interface. Assuming type is a"
-                        f" single-bit logic type."
-                    )
+                    if name not in self._reported_aliases:
+                        self._reported_aliases.add(name)
+                        # type parameters only get concrete types from the instances of a module
+                        logger.log(
+                            logging.INFO if type_param else logging.WARNING,
+                            f"Could not parse concrete type for type alias '{name}'.\tIt probably"
+                            f" is a `parameter type` on a module or interface. Assuming type is a"
+                            f" single-bit logic type.",
+                        )
                     return _logic_with_dims(fallback, dims)
         if ir_type is None:
             fallback = Bit(name=lookup_name if lookup_name else name)
