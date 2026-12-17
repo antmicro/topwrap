@@ -1,6 +1,7 @@
 # Interconnect generation
 
-Interconnects enable the connection of multiple interfaces in a many-to-many topology, as opposed to the traditional one-to-one manager-subordinate connection. This approach facilitates data transmission between multiple IP cores over a single interface, with the interconnect serving as an middle-man.
+Interconnects enable the connection of multiple interfaces in a many-to-many topology, as opposed to the traditional one-to-one manager-subordinate connection.
+This approach facilitates data transmission between multiple IP cores over a single interface, with the interconnect serving as an middle-man.
 
 :::{warning}
 Interconnect generation is an experimental feature.
@@ -8,7 +9,8 @@ Interconnect generation is an experimental feature.
 Interconnects are represented by interconnect nodes in the Topwrap GUI.
 :::
 
-Each manager can communicate with any subordinate connected to the interconnect. Every connected subordinate must be assigned a predefined address range, allowing the interconnect to route data based on the address specified by the manager.
+Each manager can communicate with any subordinate connected to the interconnect.
+Every connected subordinate must be assigned a predefined address range, allowing the interconnect to route data based on the address specified by the manager.
 
 A typical interconnect topology diagram is shown below.
 

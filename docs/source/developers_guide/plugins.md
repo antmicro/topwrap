@@ -11,12 +11,23 @@ The entry point is a class that inherits from {class}`~topwrap.plugin.base.BaseP
 ```
 
 :::{important}
-Plugin support is experimental and both the mechanism and API may change partially or completely between Topwrap versions.
+Plugin support is experimental. Both the mechanism and API may change partially or completely between Topwrap versions.
 :::
 
 ## Examples
 
-Use an existing plugin as a base for developing your own: [github.com/antmicro/topwrap-utils](https://github.com/antmicro/topwrap-utils/tree/main/topwrap-renode-plugin).
+The [Renode plugin](https://github.com/antmicro/topwrap-utils/tree/main/topwrap-renode-plugin) generates Renode platform descriptions (`.repl`) from Topwrap designs.
+It uses metadata under `extensions` in module descriptions to map IP cores to existing Renode device models and configure their properties.
+The design's memory maps supply the devices' addresses.
+This lets you reuse the hardware design's configuration when setting up a platform for software testing in Renode.
+The plugin requires explicit mappings to Renode models and does not translate arbitrary RTL into emulator models.
+
+For example, the [resc-gen example](https://github.com/antmicro/topwrap-utils/tree/main/topwrap-renode-plugin/examples/resc-gen) maps a CPU and peripheral to Renode models and selects an output `.repl` file.
+Its `renode_resc` settings select a peripheral analyzer for the generated `.resc` script.
+The plugin also supports CPU/ELF mappings for loading software from a generated script.
+The [plugin usage guide](https://github.com/antmicro/topwrap-utils/blob/main/topwrap-renode-plugin/docs/source/usage.md) explains the required mappings and build workflow.
+
+To develop your own plugin, use this implementation as a reference for reading `BuildContext`, processing design metadata in `post_transform`, and writing artifacts in `pre_output_writing`.
 
 ## Plugin Base
 

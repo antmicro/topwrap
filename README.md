@@ -4,17 +4,15 @@ Copyright (c) 2021-2026 [Antmicro](https://antmicro.com)
 
 ![Topwrap logo](docs/source/img/topwrap--github-readme.png)
 
-Topwrap leverages modularity to enable the reuse of design blocks across
-different projects, facilitating the transition to automated logic design.
-It provides a standardized approach for organizing blocks into various
-configurations, making top-level designs easier to parse and process
-automatically.
+Topwrap is a tool for composing hardware designs from reusable IP cores.
+You can describe connections between cores in YAML or create them in a graphical
+editor, then generate a SystemVerilog top-level wrapper or an IP-XACT 2022
+description of the design. The wrapper instantiates the cores, connects their
+ports, and exposes the design's external ports.
 
-As a tool, Topwrap makes it straightforward to build complex and synthesizable
-designs by generating a design file. The combination of GUI and CLI-based
-configuration options provides for fine-tuning possibilities. Packaging multiple
-files is accomplished by including them in a custom user repository, and an
-internal API enables repository creation using Python.
+Topwrap can parse HDL source files to create module descriptions, share packaged
+cores through libraries or user repositories, and construct designs
+programmatically through its Python API.
 
 ![GUI example](docs/source/img/soc-diagram-anim.gif)
 

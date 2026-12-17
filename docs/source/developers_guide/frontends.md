@@ -6,15 +6,9 @@ Frontend is a class that transforms a specific format into IR. There are multipl
  - YamlFrontend class supports YAML files
  - IpXactFrontend class supports IP-XACT 2022 files
 
-Frontends may be initialized with predefined modules and interfaces, which are
-used to resolve references while parsing. Parsed modules are returned in
-`FrontendParseOutput`, including modules whose identifiers match predefined
-modules. The handling of interfaces in `FrontendParseOutput` differs between
-frontends: `SystemVerilogFrontend` returns parsed or reused interface
-definitions, `IpXactFrontend` returns interface definitions parsed from
-`abstractionDefinition` files, while `YamlFrontend` and `KpmFrontend` only use
-predefined interfaces during parsing and do not return them. `AutomaticFrontend`
-preserves the behavior of the frontend it delegates to.
+Frontends may be initialized with predefined modules and interfaces, which are used to resolve references while parsing. Parsed modules are returned in `FrontendParseOutput`, including modules whose identifiers match predefined modules.
+The handling of interfaces in `FrontendParseOutput` differs between frontends: `SystemVerilogFrontend` returns parsed or reused interface definitions, `IpXactFrontend` returns interface definitions parsed from `abstractionDefinition` files, while `YamlFrontend` and `KpmFrontend` only use predefined interfaces during parsing and do not return them.
+`AutomaticFrontend` preserves the behavior of the frontend it delegates to.
 
 ## Error handling
 
@@ -26,10 +20,13 @@ Frontends that do not support `best_effort` behave as with `strict`.
 
 ### SystemVerilogFrontend
 
-SystemVerilogFrontend class is used to parse System Verilog and Verilog files.
+The SystemVerilogFrontend class is used to parse System Verilog and Verilog files.
 By default, parsed modules contain declarations only and use `Implementation.EXTERNAL`.
-This returns declarations for the root and instantiated modules without recovering their internal topology. `top_only=True` restricts collection to root declarations and is used by packaging.
-Use `SystemVerilogFrontend(parse_structure=True)` to recover internal topology for YAML export and diagrams. The modules remain external: the original HDL supplies their bodies. HDL packaging always uses declaration-only parsing and export.
+This returns declarations for the root and instantiated modules without recovering their internal topology.
+`top_only=True` restricts collection to root declarations and is used by packaging.
+Use `SystemVerilogFrontend(parse_structure=True)` to recover internal topology for YAML export and diagrams.
+The modules remain external, because the original HDL supplies their bodies.
+HDL packaging always uses declaration-only parsing and export.
 It supports both `strict` and `best_effort` approaches.
 
 The default `strict` approach raises `FrontendParseException` when the parser reports at least one error.
@@ -61,20 +58,24 @@ Callers using `best_effort` should therefore validate the returned modules, port
 
 ### KpmFrontend
 
-KpmFrontend class is used to parse KPM-specific files.
+The KpmFrontend class is used to parse KPM-specific files.
 It is mainly used for getting a design from a GUI.
 Supplied module definitions provide port types, defaults and clock/reset annotations.
 Renaming instances or external ports preserves their declarations.
 
 ### YamlFrontend
 
-`YamlFrontend` reads the [module description](../description_files.md#module-description) schema through `ModuleDescriptionFrontend`. The optional `implementation` field defaults to `generated` when `structure` is present, otherwise to `external`. `external` selects existing HDL. Both can contain `structure`.
-File, library and inline instance definitions use the same schema. Parsed GUI positions are returned in `FrontendParseOutput.positions`.
+The `YamlFrontend` class reads the [module description](../description_files.md#module-description) schema through `ModuleDescriptionFrontend`.
+The optional `implementation` field defaults to `generated` when `structure` is present, and to `external` otherwise.
+`external` selects existing HDL. Both can contain `structure`.
+File, library and inline instance definitions use the same schema.
+Parsed GUI positions are returned in `FrontendParseOutput.positions`.
 
 ### IpXactFrontend
 
-IpXactFrontend class is used to parse existing IP-XACT files the same way as SystemVerilogFrontend. Not all tags defined in the 2022 specification are supported.
-An RTL `componentInstantiation` selects `Implementation.EXTERNAL`, even when a hierarchical design is also provided. A design-only component uses `Implementation.GENERATED`.
+The IpXactFrontend class is used to parse existing IP-XACT files the same way as SystemVerilogFrontend. Not all tags defined in the 2022 specification are supported.
+An RTL `componentInstantiation` selects `Implementation.EXTERNAL`, even when a hierarchical design is also provided.
+A design-only component uses `Implementation.GENERATED`.
 This frontend supports parsing `component`, `design` and `abstractionDefinition` root tags. Supported features are:
  - `VLNV`, `parameters`, `ports` and `busInterfaces` in `component` root tag. `views` tag is unused and only one `designConfigurationInstantiation` is supported. Only one `componentInstantiation` tag is supported.
  - `componentInstances`, `adHocConnections` and `interconnections` in `design` root tag.

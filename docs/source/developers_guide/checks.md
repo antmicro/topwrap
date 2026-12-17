@@ -1,6 +1,6 @@
 # Validation of design
 
-One of topwrap features is to run validation on user's design which consists of series of checks for errors user may do while creating a design.
+Topwrap validates a design by running checks for errors introduced during design creation.
 
 
 ```{eval-rst}

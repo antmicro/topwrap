@@ -71,7 +71,7 @@ interfaces:
         tready: ready_o
 ```
 
-### File format explanation
+**File format explanation:**
 
 - `id` \- a full VLNV string or a mapping describing the [Identifier IR class](/developers_guide/internal_representation.md#internal-representation). Mapping fields:
   - `library` \- by default `libdefault`
@@ -91,8 +91,8 @@ interfaces:
   - `signals` \- mappings grouped under `in`, `out` and `inout`. Each key is a signal in the interface definition and each value describes its physical port or port selection. A `null` value realizes the signal as a native interface signal.
   - `clock` \- (optional) name of the clock input this interface is synchronous to.
   - `reset` \- (optional) name of the reset input for this interface.
-  - `parameters` \- (optional) values for parameters (described in [Interface Definition YAML](#interface-definition-files)) for this interface instance
-- `types` \- structure type definitions used by signals (described below in more detail)
+  - `parameters` \- (optional) values for parameters (described in [Interface Definition YAML](#interface-definition-files)) for this interface instance.
+- `types` \- structure type definitions used by signals (described below in more detail).
   - `members` \- member fields of a struct type.
 - `clocks` \- (optional) clock inputs keyed by name. `signal` names the port carrying the clock. See [Clock and reset inputs](#clock-and-reset-inputs).
 - `resets` \- (optional) reset inputs keyed by name
@@ -118,8 +118,8 @@ The signal is defined by a YAML object, with the following properties:
  - `bound` (optional) - the bounds of the signal. The signal can be multidimensional.
  - `slice` (optional) - the bounds of the slice bit range (only applicable to signal mappings in an IP-core interface instance).
  - `default` (optional) - default value to assign to this port if nothing is connected to it, applicable only to input ports.
- - `type` (optional) - the name of the type (defined in the `types` section) used for this signal
- - `path` (optional) - the path to a field to use as the source for this signal
+ - `type` (optional) - the name of the type (defined in the `types` section) used for this signal.
+ - `path` (optional) - the path to a field to use as the source for this signal.
 
 A signal must specify at least one of `name` or `path`. Use `name` for a port and `path` for a port selection. If both are supplied, the current parser uses `name`.
 
@@ -128,7 +128,7 @@ For example, a path of `some_port.some_field` describes a signal that uses a sub
 Paths can also describe slices, e.g. `some_port[31:0]` is equivalent to specifying a `name` of `some_port` and a `slice` of `[31, 0]`.
 Paths can use any combination of slicing and field selection operations, e.g. `some_port[3].some_field[1].some_other_field[31:0]`.
 
-A signal may specify `bound` or `type` (or neither for a single bit port), but not both at the same time.
+A signal may specify either `bound`, `type`, or neither (for a single bit port).
 
 Example port definitions using this format:
 
@@ -163,7 +163,7 @@ interfaces:
 
 The signal is defined by either:
 
- - just a name (implied one-bit signal):
+ - a name (implied one-bit signal):
 
    ```yaml
    signals:
@@ -598,7 +598,7 @@ signals:
   ...
 ```
 
-File format explanation:
+**File format explanation:**
 
 - `id` - identifier of the interface
 - `implementation` - (optional) `external` when the SystemVerilog `interface` construct of this definition already exists in HDL sources, e.g. when the definition was parsed from them. Topwrap then only uses it and never emits it. Omit the field, or set `implementation: generated`, to let Topwrap generate the `interface` construct whenever a module uses the interface natively.
@@ -619,19 +619,20 @@ If not defined, `unspecified` is inferred to be the same as `manager`.
 
 ### Interface compliance
 
-During the [build process](getting_started.md#building-designs-with-topwrap), an optional verification of whether the interface instances used in IP cores are compliant with their respective descriptions can be enabled. The verification consists of checking in the instance if:
+During the [build process](getting_started.md#generating-verilog-top-files), an optional verification of whether the interface instances used in IP cores are compliant with their respective descriptions can be enabled.
+The verification consists of checking if:
 
-- all signals designated as required in the description are included.
-- no additional signals beyond those defined in the description are included.
+- all signals designated as required in the description are included
+- no additional signals beyond those defined in the description are included
 
-This feature is controlled by the `--iface-compliance` CLI flag or the `force_interface_compliance` key in the [configuration file](config.md#available-config-options) and is turned off by default.
+This feature is controlled by the `--iface-compliance` CLI flag, or the `force_interface_compliance` key in the [configuration file](config.md#available-config-options) and is turned off by default.
 
 
 ## Resource path syntax
 
-Fields specified in the YAML file as a "resource path" support extended functionality and have their own specific syntax.
+Fields specified in the YAML file as a `resource path` support extended functionality and have their own specific syntax.
 
-This field type is used for example in a [module description](#module-description) for specifying a module description location:
+This field type is used in a [module description](#module-description) for specifying a module description location:
 
 ```yaml
 structure:
@@ -715,7 +716,8 @@ When necessary, it's automatically downloaded into a temporary directory.
 git[main]:https://github.com/antmicro/topwrap.git
 ```
 
-This clones the `main` branch of the given git repository into a persistent cache directory and uses it as the resource location. Omitting the `[main]` argument checks out the repository's default branch instead. A commit SHA can be used in place of a branch or tag name.
+This clones the `main` branch of the given git repository into a persistent cache directory and uses it as the resource location.
+Omitting the `[main]` argument checks out the repository's default branch instead. A commit SHA can be used in place of a branch or tag name.
 
 ```
 git[main|topwrap/builtin]:https://github.com/antmicro/topwrap.git
@@ -723,13 +725,14 @@ git[main|topwrap/builtin]:https://github.com/antmicro/topwrap.git
 
 This clones the `main` branch as above, but resolves to the `topwrap/builtin` subdirectory of the repository instead of its root.
 
-Cloned repositories are cached persistently between runs. To remove all locally cached clones, run:
+Cloned repositories are cached persistently between runs.
+To remove all locally cached clones, run:
 
 ```
 topwrap clean-cache --target git
 ```
 
-Omitting `--target` removes every cache topwrap maintains.
+Omitting `--target` removes every cache that Topwrap maintains.
 
 ## Positions YAML
 
@@ -771,25 +774,25 @@ modules:
   - ...
 ```
 
-### File format explanation
+**File format explanation:**
 
- - `modules` - list of objects describing positions of elements within modules
+ - `modules` - a list of objects describing positions of elements within modules
    - `id` - the identifier of the module this description is for
    - `identifier` - the position of the identifier node
-   - `components` - list of objects describing positions of components
+   - `components` - a list of objects describing positions of components
      - `name` - the name of the component
      - `position` - the component's position
    - `externals` - list of objects describing positions of external I/O nodes
      - entries use the same format as `components`
-   - `constants` - list of objects describing positions of constant value nodes
+   - `constants` - a list of objects describing positions of constant value nodes
      - entries use the same format as `components`
-   - `clock_domains` - list of objects describing positions of clock domain nodes
+   - `clock_domains` - a list of objects describing positions of clock domain nodes
      - entries use the same format as `components`
-   - `reset_domains` - list of objects describing positions of reset domain nodes
+   - `reset_domains` - a list of objects describing positions of reset domain nodes
      - entries use the same format as `components`
-   - `interconnects` - list of objects describing positions of interconnect nodes
+   - `interconnects` - a list of objects describing positions of interconnect nodes
      - entries use the same format as `components`
-   - `inverters` - list of objects describing positions of inverter nodes
+   - `inverters` - a list of objects describing positions of inverter nodes
      - `source` - the source signal of the connection with an inverter
 	 - `target` - the target signal of the connection with an inverter
 	 - `position` - the inverter's position

@@ -71,16 +71,16 @@ All `kpm` data from examples can be generated using `just`.
 This is useful when changing Topwrap functionality relating to kpm, as it avoids manually changing test data in every sample.
 Users can either update of example data such as the specification or update everything (dataflows, specifications).
 
-To update everything run:
+To update everything, run:
 ```bash
 just update-testdata --dataflow --specification
 ```
 
-To update only specifications run:
+To update only specifications, run:
 ```bash
 just update-testdata --specification
 ```
 
-Valid options for the `update-testdata` task, are:
+Valid options for the `update-testdata` task are:
 * `specification`
 * `dataflow`

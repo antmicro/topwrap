@@ -2,9 +2,9 @@
 
 This document is an exploration of the [IP-XACT format](https://www.accellera.org/images/downloads/standards/ip-xact/IPXACT-2022_user_guide.pdf).
 
-All IP-XACT elements generated for the IR examples are located under `examples/ir_examples/[example]/ipxact/antmicro.com/[example]` where `antmicro.com/[example]` represents the [`vendor/library`](#vlnv).
-They all conform to the 2022 version.
-These files can be regenerated with the `topwrap generate --ipxact` command (see [Generating IPXACT 2022 files](../getting_started.md#generating-ipxact-2022-files)), which is driven by the [IPXACTBackend](backends.md#IPXACTBackend).
+Topwrap's IP-XACT frontend and backend target the 2022 version.
+Generate IP-XACT files from a design with `topwrap generate --ipxact design.yaml` (see [Generating IPXACT 2022 files](../getting_started.md#generating-ipxact-2022-files)).
+The [IPXACTBackend](backends.md#ipxactbackend) generates component, design, and interface definition files.
 
 ## General observations
 
@@ -19,26 +19,23 @@ The IP-XACT format enforces the usage of VLNV (vendor, library, name, version) f
 <ipxact:version>1.2</ipxact:version>
 ```
 
-For now, Topwrap can only reliably handle the `name` value, while `vendor` and `version` are not used anywhere and their concept is unrecognised in the codebase.
-Arguably, `library` could be represented by the name of a user repository.
+Topwrap represents all four fields in its `Identifier` class.
+The IP-XACT frontend reads these fields, and the backend uses them when generating components, designs, and references between them.
+Library modules can also be selected by VLNV using the `core:` property in a [design description](../libraries.md#referencing-a-library-module).
+The VLNV `library` field is part of the identifier and need not equal the name used to register a Topwrap library.
 
 Special consideration needs to be taken for these values, as the XML schema defines specific allowed characters for some fields, while Topwrap doesn't sanity-check any fields that accept custom names.
 
 :::{warning}
-Later in this document this group of four tags will be represented by `<VLNV... />` to avoid repetition.
+For the sake of clarity and to avoid repetition, this chapter refers to the group of these four tags by `<VLNV... />`.
 :::
 
 ### Multiple versions
 
-There are many versions of the IP-XACT schema, as [visible here](http://www.accellera.org/XMLSchema/), on the official page of Accellera - developers of the format.
-
-Version before 2014 and after 2014 use two different XML namespaces for the tags, respectively: `spirit:` and `ipxact:`.
-
-Vivado seemingly only supports the 2009(!) specification version.
-
-This means the discrepancies between different versions and incompatibilities between tools must be taken into account.
-
-There are [official XSLT templates](https://www.accellera.org/downloads/standards/ip-xact) (bottom of the page) available that can convert any IP-XACT .xml file one version up, using an xslt tool like [`xsltproc`](https://linux.die.net/man/1/xsltproc).
+Topwrap targets IP-XACT 2022, so a tool exchanging IP-XACT files with Topwrap must support that version or use a compatible conversion.
+This matters when importing descriptions from another tool or passing Topwrap's output to one that expects a different schema version.
+It is a general interoperability concern, rather than a Vivado-specific requirement.
+See the [published schemas](http://www.accellera.org/XMLSchema/) and [official XSLT conversion templates](https://www.accellera.org/downloads/standards/ip-xact) for available versions and conversion paths.
 
 ### Design structure
 
@@ -68,7 +65,7 @@ This is something that is closest to our `ModuleDescription` class and its respe
 ```
 
 A singular component represents a black-box, with the outside world seeing only its ports, buses and parameters.
-In order to represent its inner design there needs to be a separate design XML file:
+In order to represent its inner design, there needs to be a separate design XML file:
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
@@ -533,7 +530,7 @@ The assignment of a manager port to specified subordinates(targets):
 
 In the Topwrap definition of this example, a `wishbone_passthrough` IP core is used in order to allow the external interface to be connected as a manager to the interconnect. This is due to limitations of the schema and the fact that under the `managers` key Topwrap expects the IP instance name with the specified manager port, completely disregarding the possibility of it being external.
 
-## [Other features](./ir-examples.md#other)
+## Other features
 
 ### Dynamic number of ports/interfaces based on a parameter
 

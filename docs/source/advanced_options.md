@@ -1,17 +1,22 @@
 # Advanced options
 
-This chapter builds upon the content covered in the [Getting started](getting_started.md#getting-started) chapter. If you have not yet reviewed it, we recommend doing so before proceeding.
+This chapter builds upon the content covered in the [Getting started](getting_started.md#getting-started) chapter.
+It is recommended to review it before proceeding.
 
 ## Creating block designs in the GUI
 
-Upon successfully connecting to the server, Topwrap will generate and transmit a specification describing the structure of the selected IP cores. If the `-d` option is specified, the design will be displayed in the GUI. The following content is based on the `PWM` example located in `examples/pwm`. From this point, you can create or modify designs by:
+Upon successfully connecting to the server, Topwrap will generate and transmit a specification describing the structure of the selected IP cores.
+If the `-d` option is specified, the design will be displayed in the GUI.
+The following content is based on the `PWM` example located in `examples/pwm`.
+From this point, you can create or modify designs by:
 
 * adjusting the parameter values of IP cores. Each node includes input fields where you can specify parameter values (default values are automatically assigned when an IP core is added to the block design):
 
 ```{image} img/node_parameters.png
 ```
 
-Parameter values can be specified as integers in various bases (e.g., `0x28`, `40`, or `0b101000`) or as arithmetic expressions, which will be evaluated later (e.g., `(AXI_DATA_WIDTH + 1) / 4` is a valid expression, provided a parameter named `AXI_DATA_WIDTH` exists in the same IP core). Additionally, parameter values can be written in Verilog format (e.g., `8'b00011111` or `8'h1F`), in which case they will be interpreted as fixed-width bit vectors
+Parameter values can be specified as integers in various bases (e.g., `0x28`, `40`, or `0b101000`) or as arithmetic expressions, which will be evaluated later (e.g., `(AXI_DATA_WIDTH + 1) / 4` is a valid expression, provided a parameter named `AXI_DATA_WIDTH` exists in the same IP core).
+Additionally, parameter values can be written in Verilog format (e.g., `8'b00011111` or `8'h1F`), in which case they will be interpreted as fixed-width bit vectors.
 
 * connecting the ports and interfaces of IP cores. Only connections between ports or interfaces of matching types are allowed. This is automatically validated by the GUI, which uses the type information from the loaded specification. As a result, the GUI will prevent users from making invalid connections (e.g., connecting `AXI4` with `AXI4Lite`, or connecting a port to an interface). A green line will indicate a valid connection, while a red line will indicate an invalid one:
 

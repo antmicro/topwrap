@@ -2,8 +2,12 @@
 
 ![Topwrap logo](img/logo.png)
 
-Topwrap leverages modularity to enable the reuse of design blocks across different projects, facilitating the transition to automated logic design. It provides a standardized approach for organizing blocks into various configurations, making top-level designs easier to parse and process automatically.
+Topwrap is a tool for composing hardware designs from reusable IP cores.
+You can describe connections between cores in YAML or create them in a graphical editor, then generate a SystemVerilog top-level wrapper or an [IP-XACT 2022 description](getting_started.md#generating-ipxact-2022-files) of the design.
+The top-level wrapper instantiates the cores, connects their ports, and exposes the design's external ports.
 
-As a tool, Topwrap makes it [straightforward to build](getting_started.md) complex and [synthesizable designs](#examples) by generating a design file in formats such as SystemVerilog or [IP-XACT 2022](getting_started.md#generating-ipxact-2022-files). The combination of [GUI and CLI-based](getting_started.md#generating-verilog-in-the-gui) configuration options provides for fine-tuning possibilities. Packaging multiple files is accomplished by including them in a [custom user repository](user_repositories.md), and an internal API enables repository creation using Python.
+Topwrap can parse HDL source files to create module descriptions for use in designs.
+You can share and reuse packaged cores through [libraries](libraries.md) or [user repositories](user_repositories.md), and use the Python API to construct designs programmatically.
+See [Getting started](getting_started.md) for a walkthrough of the graphical and command-line workflows.
 
 ![GUI example](img/soc-diagram-anim.gif)

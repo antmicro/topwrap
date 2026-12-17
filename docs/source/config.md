@@ -49,6 +49,10 @@ The configuration file for Topwrap provides the following options:
 
 - `repositories`
 
+  :::{deprecated} 1.0.0
+  Use `libraries` instead.
+  :::
+
   - Type: Dictionary of `name: path`
   - Merging strategy: Merge
   - Specifies repositories to load, with each repository defined as an entry in which:
@@ -65,10 +69,6 @@ The configuration file for Topwrap provides the following options:
   Repositories are used to package and load multiple IP cores and custom interfaces.
 
   For more information, refer to [User repositories](user_repositories.md).
-
-  :::{deprecated} 1.0.0
-  Use `libraries` instead.
-  :::
 
 - `libraries`
 
