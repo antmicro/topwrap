@@ -1194,42 +1194,6 @@ class _ModuleAstParserState:
         self._flush_concat_run(run, merged)
         return merged
 
-    def _covers_bit_driver(
-        self, rng: Any, selector_idx: int, sel_range: Optional[tuple[int, int]], packed_value: bool
-    ) -> bool:
-        if rng is None:
-            return True
-        if not (isinstance(rng, tuple) and len(rng) == 2):
-            return False
-        low, high = sorted(rng)
-        if sel_range is not None:
-            sel_low, sel_high = sel_range
-            return low <= sel_low and high >= sel_high
-        if packed_value:
-            return False
-        return low <= selector_idx <= high
-
-    def _covers_range_driver(
-        self,
-        rng: Any,
-        sel_range: Optional[tuple[int, int]],
-        packed_value: bool,
-        left_idx: int,
-        right_idx: int,
-    ) -> bool:
-        if rng is None:
-            return True
-        if not (isinstance(rng, tuple) and len(rng) == 2):
-            return False
-        drv_low, drv_high = sorted(rng)
-        if sel_range is not None:
-            sel_low, sel_high = sel_range
-            return drv_low <= sel_low and drv_high >= sel_high
-        if packed_value:
-            return False
-        sel_low, sel_high = sorted((left_idx, right_idx))
-        return drv_low <= sel_low and drv_high >= sel_high
-
     def _expr_sources_concat(
         self, expr: pa.ConcatenationExpression
     ) -> tuple[list[Union[ReferencedPort, ElaboratableValue]], bool]:
@@ -1243,39 +1207,6 @@ class _ModuleAstParserState:
             return (sources, True)
         concat_out = self._create_concat(operand_sources)
         return ([concat_out], False) if concat_out is not None else ([], False)
-
-    def _try_internal_bit_driver(
-        self,
-        value_sym: pa.Symbol,
-        selector_idx: int,
-        sel_range: Optional[tuple[int, int]],
-        packed_value: bool,
-    ) -> tuple[Optional[tuple[list[Union[ReferencedPort, ElaboratableValue]], bool]], bool]:
-        """
-        Returns:
-          - (sources, through_logic) if we found a covering internal driver
-          with concrete sources, or no sources if `sel_range` is already being resolved
-          - None if we found no concrete sources
-          - needs_logic=True if we encountered at least one logic-only covering driver
-        """
-        needs_logic = False
-        assert isinstance(value_sym, pa.ValueSymbol)
-        with self._tracing(value_sym, sel_range) as cycle:
-            if cycle:
-                return (([], False), False)
-            for drv in self.am.getDrivers(value_sym):
-                rng = drv.bounds
-                cont = drv.containingSymbol
-                if isinstance(cont, pa.InstanceBodySymbol):
-                    continue
-                if not self._covers_bit_driver(rng, selector_idx, sel_range, packed_value):
-                    continue
-                sources, through_logic = self._driver_sources_with_logic(drv, value_sym)
-                if sources:
-                    return ((sources, through_logic), needs_logic)
-                if through_logic:
-                    needs_logic = True
-        return (None, needs_logic)
 
     def _expr_sources_bit_select(
         self, expr: pa.ElementSelectExpression
@@ -1297,11 +1228,12 @@ class _ModuleAstParserState:
                 else None
             )
             if selector_idx is not None:
-                found, add_logic = self._try_internal_bit_driver(
+                found, add_logic = self._try_internal_driver(
                     value_sym=value_sym,
-                    selector_idx=selector_idx,
-                    sel_range=sel_range,
                     packed_value=packed_value,
+                    sel_range=sel_range,
+                    left_idx=selector_idx,
+                    right_idx=selector_idx,
                 )
                 needs_logic = needs_logic or add_logic
                 if found is not None:
@@ -1318,7 +1250,7 @@ class _ModuleAstParserState:
         select_name = f"{var_name}[{selector_str}]"
         return self._select_output(select_name, [], needs_logic)
 
-    def _try_internal_range_driver(
+    def _try_internal_driver(
         self,
         value_sym: pa.Symbol,
         packed_value: bool,
@@ -1326,17 +1258,31 @@ class _ModuleAstParserState:
         left_idx: int,
         right_idx: int,
     ) -> tuple[Optional[tuple[list[Union[ReferencedPort, ElaboratableValue]], bool]], bool]:
+        """
+        Returns:
+          - (sources, through_logic) if we found an internal driver covering the
+          `left_idx`..`right_idx` select with concrete sources, or no sources if it is
+          already being resolved
+          - None if we found no concrete sources
+          - needs_logic=True if we encountered at least one logic-only covering driver
+        """
+        if sel_range is not None:
+            sel_low, sel_high = sel_range
+        elif packed_value:
+            return (None, False)
+        else:
+            sel_low, sel_high = sorted((left_idx, right_idx))
         needs_logic = False
         assert isinstance(value_sym, pa.ValueSymbol)
         with self._tracing(value_sym, sel_range) as cycle:
             if cycle:
                 return (([], False), False)
             for drv in self.am.getDrivers(value_sym):
-                rng = drv.bounds
                 cont = drv.containingSymbol
                 if isinstance(cont, pa.InstanceBodySymbol):
                     continue
-                if not self._covers_range_driver(rng, sel_range, packed_value, left_idx, right_idx):
+                low, high = sorted(drv.bounds)
+                if not (low <= sel_low and high >= sel_high):
                     continue
                 sources, through_logic = self._driver_sources_with_logic(drv, value_sym)
                 if sources:
@@ -1371,7 +1317,7 @@ class _ModuleAstParserState:
                 and left_idx is not None
                 and (right_idx is not None)
             ):
-                found, add_logic = self._try_internal_range_driver(
+                found, add_logic = self._try_internal_driver(
                     value_sym=value_sym,
                     packed_value=packed_value,
                     sel_range=sel_range,
