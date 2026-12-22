@@ -504,6 +504,10 @@ class KpmDataflowFrontend:
         graph: DataflowGraph,
     ):
         for conn in graph._connections.values():
+            if not isinstance(conn.from_interface, KpmInterface) or not isinstance(
+                conn.to_interface, KpmInterface
+            ):
+                raise KpmFrontendParseException("Connections to KPM bus stubs are not supported")
             from_uniq = KpmUniqueInterface(graph, conn.from_interface)
             to_uniq = KpmUniqueInterface(graph, conn.to_interface)
             special_conn = False
