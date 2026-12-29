@@ -79,6 +79,7 @@ include = ["topwrap*","tests/update_test_data.py"]
 
 [tool.setuptools_scm]
 version_file = "topwrap/_version.py"
+version_scheme = "no-guess-dev"
 
 [tool.setuptools.package-data]
 topwrap = [
