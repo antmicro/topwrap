@@ -25,6 +25,8 @@ jobs:
           mv /tmp/just /usr/bin/
 
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Build packages
         run: |
